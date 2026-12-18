@@ -100,9 +100,13 @@ class LogViewerDialog(QDialog):
         """Отображает события в текстовом поле"""
         self.log_text.clear()
         if not events:
-            self.log_text.appendPlainText(
-                self.tr("no_events", "Нет событий для отображения")
+            parent = self.parent()
+            empty_text = (
+                parent.tr("no_events", "Нет событий для отображения")
+                if parent is not None
+                else "Нет событий для отображения"
             )
+            self.log_text.appendPlainText(empty_text)
             return
 
         for event in events:

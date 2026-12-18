@@ -46,7 +46,7 @@ copy_app_files() {
         --exclude='*.pyc' \
         --exclude='*.pyo' \
         -cf - \
-        school_bell.py src sounds schedule.yml README.md \
+        school_bell.py src sounds schedule.yml README.md LICENSE \
         | tar -C "$dest" -xf -
 }
 

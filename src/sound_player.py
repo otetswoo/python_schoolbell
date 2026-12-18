@@ -100,7 +100,8 @@ class SoundPlayer(QObject):
             sound_type: Тип звука (start, end, anthem, announcement)
             volume: Громкость от 0 до 100
         """
-        return self._play_file(sound_path, sound_type, volume, "bell")
+        log_category = sound_type if sound_type in ("anthem", "announcement") else "bell"
+        return self._play_file(sound_path, sound_type, volume, log_category)
 
     def play_music(self, track_path, volume=50):
         """Воспроизведение музыки через тот же проигрыватель с поддержкой громкости."""

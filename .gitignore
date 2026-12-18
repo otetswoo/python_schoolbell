@@ -1,10 +1,17 @@
-```
 # Compiled Python files
 *.pyc
 __pycache__/
 
 # Logs
 *.log
+logs/
+
+# Local user settings
+preferences.yml
+preferences.yml.bak
+
+# Local assistant state
+.gigatool/
 
 # Environment files
 .env
@@ -36,4 +43,3 @@ htmlcov/
 # Cache directories
 .mypy_cache/
 .pytest_cache/
-```

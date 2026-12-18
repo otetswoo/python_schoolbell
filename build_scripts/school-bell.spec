@@ -10,6 +10,7 @@ Version:        %{app_version}
 Release:        1%{?dist}
 Summary:        School bell automation with schedule, break music and announcements
 Summary(ru):    Автоматизация школьных звонков: расписание и музыка на переменах
+Group:          Education
 License:        MIT
 URL:            https://github.com/otetswoo/python_schoolbell
 Source0:        %{name}-%{version}.tar.gz
@@ -43,7 +44,7 @@ School Bell автоматизирует школьные звонки, восп
 %install
 rm -rf %{buildroot}
 install -d %{buildroot}%{_datadir}/%{name}
-cp -a school_bell.py src sounds schedule.yml README.md %{buildroot}%{_datadir}/%{name}/
+cp -a school_bell.py src sounds schedule.yml README.md LICENSE %{buildroot}%{_datadir}/%{name}/
 
 install -d %{buildroot}%{_bindir}
 cat > %{buildroot}%{_bindir}/%{name} <<'EOF'

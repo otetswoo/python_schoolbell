@@ -2006,8 +2006,10 @@ class SchoolBell(QMainWindow):
         self.tray_icon.setIcon(tray_icon)
         self.tray_icon.setToolTip(self.tr("app_title"))
 
-        # Создаем меню трея
-        tray_menu = QMenu()
+        # Создаем меню трея. Храним ссылку и задаём родителя, чтобы меню
+        # не было собрано сборщиком мусора после выхода из метода.
+        tray_menu = QMenu(self)
+        self.tray_menu = tray_menu
 
         self.tray_action_show = QAction(self.tr("tray_show", "Показать"), self)
         self.tray_action_show.triggered.connect(self.show_window)
@@ -2042,7 +2044,7 @@ class SchoolBell(QMainWindow):
         """Корректный выход из приложения"""
         self.force_quit = True
         self.logger.log_event("info", "Application closed by user")
-        self.config.save_preferences(self.config.preferences)
+        self._cleanup_resources()
         QApplication.quit()
 
     def closeEvent(self, event):

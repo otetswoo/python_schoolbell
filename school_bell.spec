@@ -41,6 +41,7 @@ datas = [
     (str(PROJECT_ROOT / 'sounds'), 'sounds'),
     (str(PROJECT_ROOT / 'schedule.yml'), '.'),
     (str(PROJECT_ROOT / 'src' / 'school_bell.png'), 'src'),
+    (str(PROJECT_ROOT / 'LICENSE'), '.'),
 ]
 
 excludes = [

@@ -1,5 +1,13 @@
 # Сборка School Bell для Linux
 
+Поддерживается только Linux: DEB, RPM и AppImage. Windows-сценарии удалены.
+
+Сведения о возможностях и установке проекта находятся в
+[README.md](README.md); обзор сторонних компонентов и ресурсов —
+в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Лицензия проекта — MIT;
+полный текст лицензии находится в [LICENSE](LICENSE). Сборочные скрипты
+включают корневой `LICENSE` в DEB, RPM и AppImage.
+
 Версия приложения берётся из `src/config.py` (`VERSION`). Все Linux-пакеты
 собираются в `dist/` и не содержат пользовательских настроек, журналов,
 музыки и других локальных файлов.
@@ -43,7 +51,7 @@ sudo apt-get install -y dpkg-dev fakeroot desktop-file-utils
 ### Сборка
 
 ```bash
-cd /path/to/school_bell
+cd /path/to/python_schoolbell
 bash build_scripts/build_deb.sh
 ```
 
@@ -87,7 +95,7 @@ sudo apt-get install -y rpm-build
 ### Сборка
 
 ```bash
-cd /path/to/school_bell
+cd /path/to/python_schoolbell
 bash build_scripts/build_rpm.sh
 ```
 
@@ -137,7 +145,7 @@ python3 -m pip install --user pyinstaller
 ### Сборка
 
 ```bash
-cd /path/to/school_bell
+cd /path/to/python_schoolbell
 bash build_scripts/build_appimage.sh
 ```
 
@@ -187,8 +195,4 @@ rpm -qlp dist/SchoolBell_<version>_noarch.rpm | grep -E 'preferences|logs|/music
 
 Обе команды не должны находить совпадений.
 
-## Windows
-
-Существующие Windows-скрипты (`build_msi.bat`, `build_exe.bat`,
-`build_msi.py`) не входят в задачу Linux-сборки. Для Windows по-прежнему
-требуются Windows, PyInstaller/cx_Freeze и WiX/Inno Setup.
+Общие правила участия и проверок — в [CONTRIBUTING.md](CONTRIBUTING.md).

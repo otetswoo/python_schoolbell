@@ -4,7 +4,7 @@
 
 # Установка и удаление
 
-School Bell поддерживает только Linux. Текущая версия исходников — **1.0.5** (`VERSION` в `src/config.py`).
+School Bell поддерживает только Linux. Текущая версия исходников — **1.1.0** (`VERSION` в `src/config.py`).
 
 ## Требования
 
@@ -61,7 +61,7 @@ bash build_scripts/build_rpm.sh
 Установите полученный RPM через `apt-get`:
 
 ```sh
-sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.0.5_noarch.rpm)"
+sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.1.0_noarch.rpm)"
 ```
 
 `-y` отвечает «да» на запрос apt. `--` завершает разбор опций, чтобы путь считался файлом пакета, а не ключом. `$(realpath …)` даёт полный путь к локальному файлу в `dist/`; команда ставит этот файл с диска и ничего не скачивает. Если apt отказывается устанавливать более старую версию поверх новой, сначала убедитесь, что понижение действительно нужно, и только затем добавьте в ту же команду `-o APT::Get::allow-downgrade=true`. Не добавляйте эту опцию по умолчанию.
@@ -99,8 +99,8 @@ python school_bell.py
 ```sh
 python3 -m pip install --user pyinstaller
 bash build_scripts/build_appimage.sh
-chmod +x dist/SchoolBell_1.0.5_x86_64.AppImage
-./dist/SchoolBell_1.0.5_x86_64.AppImage
+chmod +x dist/SchoolBell_1.1.0_x86_64.AppImage
+./dist/SchoolBell_1.1.0_x86_64.AppImage
 ```
 
 AppImage включает Python, PySide6, Qt-плагины и ресурсы приложения, но совместимость по-прежнему зависит от glibc среды сборки. Для старых дистрибутивов собирайте его в среде с более старой glibc. FUSE может быть недоступен: используйте `APPIMAGE_EXTRACT_AND_RUN=1` или распакуйте образ. Воспроизведение звука проверяйте на целевой системе. Подробности — в [docs/ru/building.md](building.md#3-appimage).

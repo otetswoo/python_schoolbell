@@ -44,7 +44,7 @@ On ALT Linux, build the RPM package from source and install it with `apt-get`:
 
 ```sh
 bash build_scripts/build_rpm.sh
-sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.0.5_noarch.rpm)"
+sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.1.0_noarch.rpm)"
 ```
 
 `-y` answers yes to apt's prompt; `--` ends option parsing so the path is treated as a package file, not an option; `$(realpath …)` gives the full path to the local file in `dist/`. The command installs a file from disk and downloads nothing. There is no one-line `curl … | bash` installer: the repository has no `install.sh` and the release does not publish one. RPM and AppImage packages are not in the release either; both can be built from source. Requirements, removal and other details are in [docs/install.md](docs/install.md).

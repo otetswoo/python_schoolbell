@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+import os
 import sys
 import datetime
 from pathlib import Path
 import platform
+from string import Template
 
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QTableWidget, QTableWidgetItem, QLabel, QMenu, QFileDialog, QMessageBox,
     QHeaderView, QDialog, QListWidget, QListWidgetItem, QCheckBox,
     QGroupBox, QSystemTrayIcon,
-    QFrame, QProgressBar,
+    QFrame, QProgressBar, QSizePolicy,
 )
-from PySide6.QtGui import QColor, QFont, QKeySequence, QIcon, QAction
+from PySide6.QtGui import (
+    QColor, QFont, QKeySequence, QIcon, QAction, QActionGroup,
+    QPixmap, QPalette,
+)
 from PySide6.QtCore import Qt, QTimer
 
 from src.config import (
@@ -37,6 +42,286 @@ COLOR_CURRENT_LIGHT = QColor("#c8e6c9")
 COLOR_SOON_LIGHT = QColor("#fff9c4")
 COLOR_NORMAL_LIGHT = QColor("#ffffff")
 PLAYBACK_TRIGGER_WINDOW_SECONDS = 60
+
+THEME_LIGHT = "light"
+THEME_DARK = "dark"
+
+THEMES = {
+    THEME_LIGHT: {
+        "window": "#f3f5f8",
+        "surface": "#ffffff",
+        "surface_alt": "#f7f9fb",
+        "border": "#cfd6df",
+        "border_soft": "#e4e9ef",
+        "text": "#1b2531",
+        "muted": "#5d6a7a",
+        "disabled": "#9aa5b4",
+        "accent": "#2563eb",
+        "accent_hover": "#1d4fc4",
+        "accent_text": "#ffffff",
+        "accent_soft": "#e8f0fe",
+        "accent_line": "#9dbaf5",
+        "danger": "#dc3f3f",
+        "danger_hover": "#c73333",
+        "danger_text": "#ffffff",
+        "table_current": "#e8f0fe",
+        "table_soon": "#fff7d6",
+        "table_normal": "#ffffff",
+        "menu_bg": "#ffffff",
+        "tooltip_bg": "#1b2531",
+        "tooltip_text": "#ffffff",
+    },
+    THEME_DARK: {
+        "window": "#161a20",
+        "surface": "#1e242c",
+        "surface_alt": "#252c35",
+        "border": "#3a4350",
+        "border_soft": "#2e3641",
+        "text": "#e8edf4",
+        "muted": "#9aa7b8",
+        "disabled": "#66717f",
+        "accent": "#6ea8ff",
+        "accent_hover": "#8ab9ff",
+        "accent_text": "#10213d",
+        "accent_soft": "#1d3557",
+        "accent_line": "#4a77c2",
+        "danger": "#e05252",
+        "danger_hover": "#f06464",
+        "danger_text": "#ffffff",
+        "table_current": "#1d3557",
+        "table_soon": "#3a3320",
+        "table_normal": "#1e242c",
+        "menu_bg": "#1e242c",
+        "tooltip_bg": "#e8edf4",
+        "tooltip_text": "#161a20",
+    },
+}
+
+CENTRAL_QSS_TEMPLATE = Template("""
+QWidget#centralWidget {
+    background-color: $window;
+    color: $text;
+}
+QFrame#headerBar { background: transparent; border: none; }
+QLabel#appLogo { background: transparent; }
+QLabel#headerTitle { color: $text; font-size: 14px; font-weight: 600; }
+QLabel#countdownLabel {
+    background-color: $accent_soft;
+    color: $accent;
+    border-radius: 10px;
+    padding: 3px 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+QFrame#navRow { background: transparent; }
+QWidget#daysContainer {
+    background-color: $surface_alt;
+    border: 1px solid $border_soft;
+    border-radius: 8px;
+}
+QPushButton#dayButton {
+    background: transparent;
+    border: none;
+    border-radius: 5px;
+    padding: 2px 8px;
+    color: $text;
+    font-size: 12px;
+}
+QPushButton#dayButton:hover { background-color: $border_soft; }
+QPushButton#dayButton:checked {
+    background-color: $accent;
+    color: $accent_text;
+    font-weight: 600;
+}
+QPushButton#dayButton[weekend="true"] { color: $muted; }
+QPushButton#dayButton[weekend="true"]:checked { color: $accent_text; }
+QPushButton#todayButton, QPushButton#holidayButton {
+    background-color: $surface;
+    color: $text;
+    border: 1px solid $border_soft;
+    border-radius: 7px;
+    padding: 0 10px;
+    font-size: 12px;
+}
+QPushButton#todayButton:hover, QPushButton#holidayButton:hover {
+    background-color: $surface_alt;
+}
+QPushButton#holidayButton[active="true"] {
+    background-color: $danger;
+    color: $danger_text;
+    border-color: $danger;
+}
+QPushButton#holidayButton[active="true"]:hover { background-color: $danger_hover; }
+QPushButton#holidayButton[active="false"] { color: $muted; }
+QFrame#cardSchedule, QFrame#cardPlayback {
+    background-color: $surface;
+    border: 1px solid $border_soft;
+    border-radius: 9px;
+}
+QGroupBox#volumeGroup {
+    background-color: $surface;
+    border: 1px solid $border_soft;
+    border-radius: 9px;
+    margin-top: 0px;
+    padding: 18px 8px 6px 8px;
+    color: $text;
+    font-size: 12px;
+    font-weight: 600;
+}
+QGroupBox#volumeGroup::title {
+    subcontrol-origin: padding;
+    subcontrol-position: top left;
+    left: 10px;
+    top: 5px;
+    padding: 0 2px;
+    color: $text;
+    background: transparent;
+}
+QLabel#cardTitle { color: $text; font-size: 12px; font-weight: 600; }
+QTableWidget#scheduleTable {
+    background-color: $surface;
+    alternate-background-color: $surface_alt;
+    color: $text;
+    border: 1px solid $border_soft;
+    border-radius: 7px;
+    gridline-color: $border_soft;
+    font-size: 13px;
+    selection-background-color: $accent_soft;
+    selection-color: $text;
+}
+QTableWidget#scheduleTable::item { padding: 4px 8px; }
+QWidget#centralWidget QHeaderView::section {
+    background-color: $surface_alt;
+    color: $muted;
+    border: none;
+    border-bottom: 1px solid $border_soft;
+    padding: 5px 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+QWidget#centralWidget QHeaderView::section:vertical { padding: 2px 4px; }
+QWidget#centralWidget QTableCornerButton::section {
+    background-color: $surface_alt;
+    border: none;
+}
+QWidget#centralWidget QCheckBox {
+    color: $text;
+    font-size: 11px;
+    spacing: 4px;
+}
+QWidget#centralWidget #volumeControl { background: transparent; }
+QWidget#centralWidget #volumeControl QLabel { color: $muted; font-size: 11px; }
+QWidget#centralWidget #volumeControl[active="false"] QLabel { color: $disabled; }
+QWidget#centralWidget QSlider { height: 16px; }
+QWidget#centralWidget QSlider::groove:horizontal {
+    height: 4px;
+    background-color: $border_soft;
+    border-radius: 2px;
+}
+QWidget#centralWidget QSlider::sub-page:horizontal {
+    background-color: $accent;
+    border-radius: 2px;
+}
+QWidget#centralWidget QSlider::add-page:horizontal {
+    background-color: $border_soft;
+    border-radius: 2px;
+}
+QWidget#centralWidget QSlider::handle:horizontal {
+    width: 12px;
+    margin: -5px 0;
+    border-radius: 6px;
+    background-color: $accent;
+    border: 1px solid $accent;
+}
+QWidget#centralWidget #volumeControl[active="false"] QSlider::sub-page:horizontal {
+    background-color: $disabled;
+}
+QWidget#centralWidget #volumeControl[active="false"] QSlider::handle:horizontal {
+    background-color: $disabled;
+    border-color: $disabled;
+}
+QPushButton#bellButton {
+    background-color: $accent;
+    color: $accent_text;
+    border: 1px solid $accent;
+    border-radius: 6px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 600;
+}
+QPushButton#bellButton:hover { background-color: $accent_hover; }
+QPushButton#musicButton, QPushButton#anthemButton, QPushButton#announcementButton {
+    background-color: $surface_alt;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 6px;
+    padding: 0 8px;
+    font-size: 12px;
+}
+QPushButton#musicButton:hover, QPushButton#anthemButton:hover, QPushButton#announcementButton:hover {
+    background-color: $border_soft;
+}
+QPushButton#stopButton {
+    background-color: $danger;
+    color: $danger_text;
+    border: 1px solid $danger;
+    border-radius: 6px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 600;
+}
+QPushButton#stopButton:hover { background-color: $danger_hover; }
+QLabel#trackLabel { color: $accent; font-size: 11px; padding: 0 2px; }
+QLabel#timeLabel { color: $muted; font-size: 11px; }
+QWidget#centralWidget QProgressBar {
+    background-color: $border_soft;
+    border: none;
+    border-radius: 2px;
+}
+QWidget#centralWidget QProgressBar::chunk {
+    background-color: $accent;
+    border-radius: 2px;
+}
+QFrame#statusBar {
+    background-color: $surface_alt;
+    border: none;
+    border-top: 1px solid $border_soft;
+    border-radius: 0px;
+}
+QLabel#statusLabel {
+    background: transparent;
+    color: $muted;
+    font-size: 11.5px;
+    padding: 2px 0px;
+}
+""")
+
+MENU_QSS_TEMPLATE = Template("""
+QMenuBar#mainMenuBar {
+    background-color: $surface;
+    color: $text;
+    border-bottom: 1px solid $border_soft;
+    padding: 2px 4px;
+}
+QMenuBar#mainMenuBar::item {
+    background: transparent;
+    color: $text;
+    padding: 4px 8px;
+    border-radius: 4px;
+}
+QMenuBar#mainMenuBar::item:selected { background-color: $accent_soft; }
+QMenu {
+    background-color: $menu_bg;
+    color: $text;
+    border: 1px solid $border;
+    padding: 4px;
+}
+QMenu::item { padding: 5px 18px 5px 10px; border-radius: 4px; }
+QMenu::item:selected { background-color: $accent_soft; }
+QMenu::separator { height: 1px; background-color: $border_soft; margin: 4px 6px; }
+QMenu::indicator { width: 12px; height: 12px; }
+""")
+
 
 
 class AnnouncementSelectDialog(QDialog):
@@ -148,6 +433,8 @@ class SchoolBell(QMainWindow):
         self.config.load_preferences()
 
         self.current_locale = self.config.get_locale()
+        theme_env = os.environ.get("SCHOOLBELL_THEME", THEME_LIGHT).strip().lower()
+        self.current_theme = theme_env if theme_env in THEMES else THEME_LIGHT
 
         # Инициализация логгера (после ensure_dirs)
         self.logger = EventLogger()
@@ -196,6 +483,7 @@ class SchoolBell(QMainWindow):
         self.init_ui()
         self.load_data()
         self.set_today_schedule()
+        self.update_ui()
 
         self.ui_timer = QTimer()
         self.ui_timer.timeout.connect(self.update_ui)
@@ -264,28 +552,20 @@ class SchoolBell(QMainWindow):
         return active
 
     def _update_holiday_indicator(self):
-        """Обновляет цвет индикатора каникул на главном экране."""
+        """Обновляет состояние индикатора каникул на главном экране."""
         if not hasattr(self, "holidayIndicator"):
             return
         active = bool(self._holidays_active)
         self.holidayIndicator.setText(self.tr("holidays_indicator", "🏖 Каникулы"))
+        self.holidayIndicator.setProperty("active", "true" if active else "false")
+        self.holidayIndicator.style().unpolish(self.holidayIndicator)
+        self.holidayIndicator.style().polish(self.holidayIndicator)
+        self.holidayIndicator.update()
         if active:
-            self.holidayIndicator.setStyleSheet(
-                "QPushButton { background-color: #ff6b6b; color: white; "
-                "border: 1px solid #e05555; border-radius: 8px; padding: 4px 8px; }"
-                "QPushButton:hover { background-color: #ff5252; }"
-                "QPushButton:pressed { background-color: #e05555; }"
-            )
             self.holidayIndicator.setToolTip(
                 self.tr("holidays_indicator_active", "Каникулы активны")
             )
         else:
-            self.holidayIndicator.setStyleSheet(
-                "QPushButton { background-color: #d0d0d0; color: #555555; "
-                "border: 1px solid #bcbcbc; border-radius: 8px; padding: 4px 8px; }"
-                "QPushButton:hover { background-color: #c4c4c4; }"
-                "QPushButton:pressed { background-color: #b8b8b8; }"
-            )
             self.holidayIndicator.setToolTip(
                 self.tr("holidays_indicator_inactive", "Каникулы неактивны")
             )
@@ -317,44 +597,115 @@ class SchoolBell(QMainWindow):
         return self._texts().get(key, fallback if fallback is not None else key)
 
     def init_ui(self):
-        # Создаем интерфейс программно
+        # Создаем интерфейс программно, сохраняя существующие виджеты и обработчики.
+        self.setWindowTitle(self.tr("app_title"))
+        self.setObjectName("schoolBellMain")
+        self.setMinimumSize(640, 600)
+        self.resize(660, 660)
+
         central_widget = QWidget()
+        central_widget.setObjectName("centralWidget")
         self.setCentralWidget(central_widget)
         main_layout = QVBoxLayout(central_widget)
-        main_layout.setSpacing(6)
-        main_layout.setContentsMargins(8, 8, 8, 8)
-        
-        # Устанавливаем заголовок окна
-        self.setWindowTitle(self.tr("app_title"))
-        
-        # Создаем основной горизонтальный layout (controls слева, table справа)
-        content_layout = QHBoxLayout()
-        content_layout.setSpacing(6)
-        
-        # === ЛЕВАЯ ПАНЕЛЬ: Кнопки навигации ===
-        controls_frame = QFrame()
-        controls_layout = QVBoxLayout(controls_frame)
-        controls_layout.setSpacing(6)
-        controls_frame.setMinimumWidth(150)
-        controls_frame.setMaximumWidth(150)
-        
-        # Кнопка Today
+        main_layout.setContentsMargins(10, 8, 10, 8)
+        main_layout.setSpacing(8)
+        self.main_layout = main_layout
+
+        # === ВЕРХНЯЯ ОБЛАСТЬ: логотип, название, обратный отсчёт ===
+        header_bar = QFrame()
+        header_bar.setObjectName("headerBar")
+        header_layout = QHBoxLayout(header_bar)
+        header_layout.setContentsMargins(0, 0, 0, 0)
+        header_layout.setSpacing(8)
+
+        logo_label = QLabel()
+        logo_label.setObjectName("appLogo")
+        logo_label.setFixedSize(22, 22)
+        logo_label.setAlignment(Qt.AlignCenter)
+        logo_path = Path(__file__).resolve().parent / "src" / "school_bell.png"
+        logo_pixmap = QPixmap(str(logo_path)) if logo_path.exists() else QPixmap()
+        if not logo_pixmap.isNull():
+            logo_label.setPixmap(
+                logo_pixmap.scaled(22, 22, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            )
+        else:
+            logo_label.setText("🔔")
+        header_layout.addWidget(logo_label)
+
+        self.header_title = QLabel(self.tr("app_title"))
+        self.header_title.setObjectName("headerTitle")
+        header_layout.addWidget(self.header_title)
+        header_layout.addStretch(1)
+
+        self.countdown_label = QLabel("")
+        self.countdown_label.setObjectName("countdownLabel")
+        self.countdown_label.setAlignment(Qt.AlignCenter)
+        self.countdown_label.setMinimumWidth(110)
+        header_layout.addWidget(self.countdown_label)
+        main_layout.addWidget(header_bar)
+
+        # === ВЫБОР ДНЯ И НАВИГАЦИЯ ===
+        nav_row = QFrame()
+        nav_row.setObjectName("navRow")
+        nav_layout = QHBoxLayout(nav_row)
+        nav_layout.setContentsMargins(0, 0, 0, 0)
+        nav_layout.setSpacing(6)
+
+        self.days_container = QWidget()
+        self.days_container.setObjectName("daysContainer")
+        self.days_layout = QHBoxLayout(self.days_container)
+        self.days_layout.setContentsMargins(3, 2, 3, 2)
+        self.days_layout.setSpacing(2)
+
+        self.day_buttons = {}
+        for i, (short_ru, short_en) in enumerate(
+            zip(WEEK_DAYS_SHORT, WEEK_DAYS_SHORT_EN)
+        ):
+            short = short_ru if self.current_locale == "ru" else short_en
+            full = WEEK_DAYS_RU[i]
+
+            btn = QPushButton(short)
+            btn.setObjectName("dayButton")
+            btn.setCheckable(True)
+            btn.setFixedHeight(26)
+            btn.setProperty("weekend", "true" if i >= 5 else "false")
+            btn.setToolTip(full + "\nЛКМ - выбрать день\nПКМ - переключить вариант расписания")
+            btn.clicked.connect(lambda checked=False, d=full: self.select_day(d))
+            btn.setContextMenuPolicy(Qt.CustomContextMenu)
+            btn.customContextMenuRequested.connect(lambda pos, d=full: self.on_day_clicked(d))
+            self.days_layout.addWidget(btn)
+            self.day_buttons[full] = btn
+
+        nav_layout.addWidget(self.days_container)
+        nav_layout.addStretch(1)
+
         self.today_btn = QPushButton(self.tr('btn_today'))
-        self.today_btn.setMinimumHeight(30)
+        self.today_btn.setObjectName("todayButton")
+        self.today_btn.setFixedHeight(28)
         self.today_btn.setToolTip(self.tr("navigate_to_current_day", "Navigate to current day"))
-        controls_layout.addWidget(self.today_btn)
+        nav_layout.addWidget(self.today_btn)
 
         self.holidayIndicator = QPushButton(self.tr("holidays_indicator", "🏖 Каникулы"))
-        self.holidayIndicator.setMinimumHeight(30)
-        controls_layout.addWidget(self.holidayIndicator)
-        
-        controls_layout.addStretch()
-        
-        # Добавляем левую панель в основной layout
-        content_layout.addWidget(controls_frame)
-        
-        # === ПРАВАЯ ПАНЕЛЬ: Таблица расписания ===
+        self.holidayIndicator.setObjectName("holidayButton")
+        self.holidayIndicator.setFixedHeight(28)
+        self.holidayIndicator.setProperty("active", "false")
+        nav_layout.addWidget(self.holidayIndicator)
+        main_layout.addWidget(nav_row)
+
+        # === КАРТОЧКА «РАСПИСАНИЕ» ===
+        schedule_card = QFrame()
+        schedule_card.setObjectName("cardSchedule")
+        self.schedule_card = schedule_card
+        schedule_layout = QVBoxLayout(schedule_card)
+        schedule_layout.setContentsMargins(10, 8, 10, 10)
+        schedule_layout.setSpacing(6)
+
+        self.schedule_card_title = QLabel(self.tr("card_schedule", "Расписание звонков"))
+        self.schedule_card_title.setObjectName("cardTitle")
+        schedule_layout.addWidget(self.schedule_card_title)
+
         self.scheduleTable = QTableWidget()
+        self.scheduleTable.setObjectName("scheduleTable")
         self.scheduleTable.setMinimumWidth(300)
         self.scheduleTable.setColumnCount(3)
         self.scheduleTable.setHorizontalHeaderLabels([
@@ -365,109 +716,21 @@ class SchoolBell(QMainWindow):
         self.scheduleTable.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.scheduleTable.setEditTriggers(QTableWidget.NoEditTriggers)
         self.scheduleTable.setSelectionMode(QTableWidget.NoSelection)
-        self.scheduleTable.verticalHeader().setDefaultSectionSize(24)
-        self.scheduleTable.setAlternatingRowColors(True)
-        
-        content_layout.addWidget(self.scheduleTable, stretch=1)
-        
-        main_layout.addLayout(content_layout, stretch=1)
-        
-        # === НИЖНЯЯ ЧАСТЬ: Громкость, кнопки, статус ===
-        
-        # Группа громкости
+        self.scheduleTable.verticalHeader().setDefaultSectionSize(27)
+        self.scheduleTable.verticalHeader().setDefaultAlignment(Qt.AlignCenter)
+        self.scheduleTable.setAlternatingRowColors(False)
+        self.scheduleTable.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        schedule_layout.addWidget(self.scheduleTable, 1)
+        main_layout.addWidget(schedule_card, 1)
+
+        # === КАРТОЧКА «ГРОМКОСТЬ» ===
         self.volumeGroup = QGroupBox(self.tr("volume_group", "Volume"))
+        self.volumeGroup.setObjectName("volumeGroup")
         self.volumeLayout = QHBoxLayout(self.volumeGroup)
-        self.volumeLayout.setSpacing(12)
-        self.volumeGroup.setMaximumHeight(185)
+        self.volumeLayout.setContentsMargins(10, 6, 10, 8)
+        self.volumeLayout.setSpacing(10)
         main_layout.addWidget(self.volumeGroup)
-        
-        # Панель кнопок управления
-        buttons_frame = QFrame()
-        bottom_layout = QHBoxLayout(buttons_frame)
-        bottom_layout.setSpacing(8)
-        
-        self.bell_btn = QPushButton()
-        self.bell_btn.setMinimumHeight(34)
-        bottom_layout.addWidget(self.bell_btn)
-        
-        self.music_btn = QPushButton()
-        self.music_btn.setMinimumHeight(34)
-        bottom_layout.addWidget(self.music_btn)
-        
-        self.anthem_btn = QPushButton()
-        self.anthem_btn.setMinimumHeight(34)
-        bottom_layout.addWidget(self.anthem_btn)
-        
-        self.announcement_btn = QPushButton()
-        self.announcement_btn.setMinimumHeight(34)
-        bottom_layout.addWidget(self.announcement_btn)
-        
-        self.stop_btn = QPushButton(self.tr("btn_stop", "Stop"))
-        self.stop_btn.setMinimumHeight(34)
-        self.stop_btn.setStyleSheet("background-color: #ff6b6b; color: white;")
-        bottom_layout.addWidget(self.stop_btn)
-        
-        main_layout.addWidget(buttons_frame)
-        
-        # Метка для отображения текущего трека
-        self.trackLabel = QLabel("")
-        self.trackLabel.setMinimumHeight(20)
-        self.trackLabel.setStyleSheet("color: #1565c0; font-size: 11px; padding: 2px 8px;")
-        self.trackLabel.setVisible(False)
-        main_layout.addWidget(self.trackLabel)
 
-        # Прогресс воспроизведения музыки
-        music_progress_layout = QHBoxLayout()
-        music_progress_layout.setSpacing(8)
-        self.musicProgress = QProgressBar()
-        self.musicProgress.setRange(0, 1)
-        self.musicProgress.setValue(0)
-        self.musicProgress.setTextVisible(False)
-        self.musicProgress.setMaximumHeight(12)
-        music_progress_layout.addWidget(self.musicProgress, stretch=1)
-        self.musicTimeLabel = QLabel("0:00 / 0:00")
-        self.musicTimeLabel.setMinimumWidth(90)
-        self.musicTimeLabel.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        self.musicTimeLabel.setStyleSheet("color: #555; font-size: 11px;")
-        music_progress_layout.addWidget(self.musicTimeLabel)
-        main_layout.addLayout(music_progress_layout)
-        
-        # Строка статуса
-        self.statusLabel = QLabel(self.tr("status_ready", "Ready"))
-        self.statusLabel.setMinimumHeight(50)
-        self.statusLabel.setStyleSheet("background-color: #f5f5f5; padding: 8px; border-radius: 4px;")
-        self.statusLabel.setWordWrap(True)
-        main_layout.addWidget(self.statusLabel)
-        
-        # Создаем контейнер для кнопок дней недели
-        days_container = QWidget()
-        self.days_layout = QHBoxLayout(days_container)
-        self.days_layout.setSpacing(5)
-        days_container.setMaximumHeight(42)
-        
-        # Вставляем кнопки дней недели над основным контентом
-        main_layout.insertWidget(0, days_container)
-        
-        # Инициализируем кнопки дней недели
-        self.day_buttons = {}
-        for i, (short_ru, short_en) in enumerate(zip(WEEK_DAYS_SHORT, WEEK_DAYS_SHORT_EN)):
-            short = short_ru if self.current_locale == "ru" else short_en
-            full = WEEK_DAYS_RU[i]
-
-            btn = QPushButton(short)
-            btn.setMinimumHeight(30)
-            btn.setToolTip(full + "\nЛКМ - выбрать день\nПКМ - переключить вариант расписания")
-            btn.clicked.connect(lambda checked=False, d=full: self.select_day(d))
-            btn.setContextMenuPolicy(Qt.CustomContextMenu)
-            btn.customContextMenuRequested.connect(lambda pos, d=full: self.on_day_clicked(d))
-            btn.setCheckable(True)
-            self.days_layout.addWidget(btn)
-            self.day_buttons[full] = btn
-        
-        # Создаем меню вручную
-        self._create_menu()
-
-        # Создаем компактные пары чекбокс + ползунок громкости.
         self.volume_controls = {}
         self.playback_checkboxes = {}
         self._create_playback_volume_control(
@@ -504,9 +767,100 @@ class SchoolBell(QMainWindow):
         self.music_checkbox = self.playback_checkboxes["music"]
         self.anthem_checkbox = self.playback_checkboxes["anthem"]
         self.announcement_checkbox = self.playback_checkboxes["announcement"]
-        self.volumeLayout.addStretch()
 
-        # Подключаем кнопки
+        # === КАРТОЧКА «РУЧНОЙ ЗАПУСК» ===
+        playback_card = QFrame()
+        playback_card.setObjectName("cardPlayback")
+        self.playback_card = playback_card
+        playback_layout = QVBoxLayout(playback_card)
+        playback_layout.setContentsMargins(10, 8, 10, 10)
+        playback_layout.setSpacing(7)
+
+        self.playback_card_title = QLabel(self.tr("card_playback", "Ручной запуск"))
+        self.playback_card_title.setObjectName("cardTitle")
+        playback_layout.addWidget(self.playback_card_title)
+
+        playback_buttons_layout = QHBoxLayout()
+        playback_buttons_layout.setSpacing(6)
+
+        self.bell_btn = QPushButton()
+        self.bell_btn.setObjectName("bellButton")
+        self.bell_btn.setFixedHeight(30)
+        self.bell_btn.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        self.bell_btn.setMinimumWidth(96)
+        playback_buttons_layout.addWidget(self.bell_btn)
+
+        self.music_btn = QPushButton()
+        self.music_btn.setObjectName("musicButton")
+        self.music_btn.setFixedHeight(30)
+        self.music_btn.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        self.music_btn.setMinimumWidth(96)
+        playback_buttons_layout.addWidget(self.music_btn)
+
+        self.anthem_btn = QPushButton()
+        self.anthem_btn.setObjectName("anthemButton")
+        self.anthem_btn.setFixedHeight(30)
+        self.anthem_btn.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        self.anthem_btn.setMinimumWidth(84)
+        playback_buttons_layout.addWidget(self.anthem_btn)
+
+        self.announcement_btn = QPushButton()
+        self.announcement_btn.setObjectName("announcementButton")
+        self.announcement_btn.setFixedHeight(30)
+        self.announcement_btn.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        self.announcement_btn.setMinimumWidth(116)
+        playback_buttons_layout.addWidget(self.announcement_btn)
+        playback_buttons_layout.addStretch(1)
+
+        self.stop_btn = QPushButton(self.tr("btn_stop", "Stop"))
+        self.stop_btn.setObjectName("stopButton")
+        self.stop_btn.setFixedHeight(30)
+        self.stop_btn.setMinimumWidth(84)
+        playback_buttons_layout.addWidget(self.stop_btn)
+        playback_layout.addLayout(playback_buttons_layout)
+
+        transport_layout = QHBoxLayout()
+        transport_layout.setSpacing(8)
+        self.trackLabel = QLabel("")
+        self.trackLabel.setObjectName("trackLabel")
+        self.trackLabel.setMinimumHeight(18)
+        self.trackLabel.setVisible(False)
+        transport_layout.addWidget(self.trackLabel)
+
+        self.musicProgress = QProgressBar()
+        self.musicProgress.setObjectName("musicProgress")
+        self.musicProgress.setRange(0, 1)
+        self.musicProgress.setValue(0)
+        self.musicProgress.setTextVisible(False)
+        self.musicProgress.setFixedHeight(4)
+        transport_layout.addWidget(self.musicProgress, stretch=1)
+
+        self.musicTimeLabel = QLabel("0:00 / 0:00")
+        self.musicTimeLabel.setObjectName("timeLabel")
+        self.musicTimeLabel.setMinimumWidth(72)
+        self.musicTimeLabel.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        transport_layout.addWidget(self.musicTimeLabel)
+        playback_layout.addLayout(transport_layout)
+        main_layout.addWidget(playback_card)
+
+        # === НИЖНЯЯ СТРОКА СОСТОЯНИЯ ===
+        status_bar = QFrame()
+        status_bar.setObjectName("statusBar")
+        self.status_bar = status_bar
+        status_layout = QHBoxLayout(status_bar)
+        status_layout.setContentsMargins(10, 3, 10, 3)
+        status_layout.setSpacing(6)
+        self.statusLabel = QLabel(self.tr("status_ready", "Ready"))
+        self.statusLabel.setObjectName("statusLabel")
+        self.statusLabel.setMinimumHeight(24)
+        self.statusLabel.setWordWrap(True)
+        status_layout.addWidget(self.statusLabel, 1)
+        main_layout.addWidget(status_bar)
+
+        # Создаем меню вручную
+        self._create_menu()
+
+        # Подключаем кнопки (обработчики не меняются)
         self.today_btn.clicked.connect(self.set_today_schedule)
         self.holidayIndicator.clicked.connect(self.show_holiday_settings)
         self.bell_btn.clicked.connect(self.manual_bell)
@@ -514,48 +868,64 @@ class SchoolBell(QMainWindow):
         self.anthem_btn.clicked.connect(self.manual_anthem)
         self.announcement_btn.clicked.connect(self.manual_announcement)
         self.stop_btn.clicked.connect(self.manual_stop)
-        
+
         # Обновляем текст кнопок
         self.bell_btn.setText(self._get_button_text("bell"))
         self.music_btn.setText(self._get_button_text("music"))
         self.anthem_btn.setText(self._get_button_text("anthem"))
         self.announcement_btn.setText(self._get_button_text("announcement"))
-        
+
         # Обновляем статус
         self.statusLabel.setText(self.tr("status_ready"))
-        self.statusLabel.setStyleSheet("background-color: #f5f5f5; padding: 8px; border-radius: 4px;")
-        
-        # Настраиваем меню
+
+        # Настраиваем меню и тему
         self.setup_menu()
-        self._apply_compact_style()
+        self.set_theme(getattr(self, "current_theme", THEME_LIGHT))
+
+    def _volume_checkbox_display_text(self, checkbox_key, full_text):
+        """Короткая подпись для узкой карточки громкости, полный текст — в tooltip."""
+        if checkbox_key == "chk_music":
+            return self.tr(
+                "chk_music_short",
+                "Музыка на перем." if self.current_locale == "ru" else "Break music",
+            )
+        return full_text
 
     def _create_playback_volume_control(self, parent_layout, volume_type, config_key, enabled, toggled_handler):
-        """Создает объединенный чекбокс автозапуска и ползунок громкости."""
+        """Создает объединенный чекбокс автозапуска и горизонтальный ползунок громкости."""
         container = QWidget(self.volumeGroup)
+        container.setObjectName("volumeItem")
+        container.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         layout = QVBoxLayout(container)
-        layout.setContentsMargins(4, 2, 4, 2)
-        layout.setSpacing(4)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(3)
 
         checkbox_key = "chk_bells" if volume_type == "bell" else f"chk_{volume_type}"
-        checkbox = QCheckBox(self.tr(checkbox_key))
+        full_text = self.tr(checkbox_key)
+        checkbox = QCheckBox(self._volume_checkbox_display_text(checkbox_key, full_text))
+        checkbox.setObjectName("volumeCheck")
+        checkbox.setToolTip(full_text)
         checkbox.setChecked(enabled)
         checkbox.stateChanged.connect(toggled_handler)
-        layout.addWidget(checkbox, alignment=Qt.AlignHCenter)
+        layout.addWidget(checkbox, alignment=Qt.AlignLeft)
 
         control = VolumeControl(
             self.tr(f"volume_{volume_type}"),
             self.config.get_volume(config_key),
             self,
-            Qt.Vertical,
+            Qt.Horizontal,
             show_title=False,
         )
+        control.setObjectName("volumeControl")
+        control.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        control.value_label.setMinimumWidth(34)
         control.value_changed.connect(
             lambda new_value, vt=volume_type: self.on_volume_changed(vt, new_value)
         )
         control.set_active(enabled)
         layout.addWidget(control)
 
-        parent_layout.addWidget(container)
+        parent_layout.addWidget(container, 1)
         self.playback_checkboxes[volume_type] = checkbox
         self.volume_controls[volume_type] = control
 
@@ -594,31 +964,67 @@ class SchoolBell(QMainWindow):
         self.anthem_btn.setText(self._get_button_text("anthem"))
         self.announcement_btn.setText(self._get_button_text("announcement"))
 
+    def _apply_theme_palette(self, widget, colors):
+        """Задает палитру виджетам главного окна для нативных элементов Qt."""
+        palette = widget.palette()
+        palette.setColor(QPalette.Window, QColor(colors["window"]))
+        palette.setColor(QPalette.Base, QColor(colors["surface"]))
+        palette.setColor(QPalette.AlternateBase, QColor(colors["surface_alt"]))
+        palette.setColor(QPalette.Text, QColor(colors["text"]))
+        palette.setColor(QPalette.WindowText, QColor(colors["text"]))
+        palette.setColor(QPalette.Button, QColor(colors["surface_alt"]))
+        palette.setColor(QPalette.ButtonText, QColor(colors["text"]))
+        palette.setColor(QPalette.Highlight, QColor(colors["accent"]))
+        palette.setColor(QPalette.HighlightedText, QColor(colors["accent_text"]))
+        palette.setColor(QPalette.ToolTipBase, QColor(colors["tooltip_bg"]))
+        palette.setColor(QPalette.ToolTipText, QColor(colors["tooltip_text"]))
+        palette.setColor(QPalette.PlaceholderText, QColor(colors["muted"]))
+        widget.setPalette(palette)
+
+    def _apply_theme(self):
+        """Применяет QSS и палитру выбранной темы только к главному окну."""
+        colors = THEMES.get(getattr(self, "current_theme", THEME_LIGHT), THEMES[THEME_LIGHT])
+        central = self.centralWidget()
+        if central is None:
+            return
+        self._apply_theme_palette(central, colors)
+        central.setStyleSheet(CENTRAL_QSS_TEMPLATE.substitute(colors))
+
+        menu_qss = MENU_QSS_TEMPLATE.substitute(colors)
+        menu_bar = self.menuBar()
+        if menu_bar is not None:
+            menu_bar.setObjectName("mainMenuBar")
+            menu_bar.setStyleSheet(menu_qss)
+        for attr in ("menuFile", "menuSettings", "menuLanguage", "menuHelp", "menuTheme"):
+            menu = getattr(self, attr, None)
+            if menu is not None:
+                menu.setStyleSheet(menu_qss)
+
+    def set_theme(self, theme):
+        """Переключает светлую или тёмную тему главного окна без изменения настроек."""
+        if theme not in THEMES:
+            theme = THEME_LIGHT
+        self.current_theme = theme
+        if hasattr(self, "actionThemeLight") and self.actionThemeLight is not None:
+            self.actionThemeLight.setChecked(theme == THEME_LIGHT)
+        if hasattr(self, "actionThemeDark") and self.actionThemeDark is not None:
+            self.actionThemeDark.setChecked(theme == THEME_DARK)
+
+        if self.centralWidget() is None:
+            return
+        self._apply_theme()
+
+        if hasattr(self, "scheduleTable"):
+            now = datetime.datetime.now()
+            try:
+                _cur, _seconds_left, _next_seconds, is_break = self.get_current_lesson(now)
+            except Exception:
+                is_break = False
+            self.highlight_table(now, is_break=is_break)
+
     def _apply_compact_style(self):
-        """Применяет компактный современный стиль интерфейса."""
-        self.setStyleSheet("""
-            QWidget { font-size: 12px; }
-            QPushButton {
-                border: 1px solid #d0d0d0;
-                border-radius: 8px;
-                padding: 4px 8px;
-                background: #f7f7f7;
-            }
-            QPushButton:hover { background: #ededed; }
-            QPushButton:checked { background: #dceeff; border-color: #8ab4f8; }
-            QTableWidget {
-                border: 1px solid #dadada;
-                border-radius: 8px;
-                gridline-color: #e8e8e8;
-            }
-            QHeaderView::section {
-                background: #f2f2f2;
-                border: none;
-                border-bottom: 1px solid #dddddd;
-                padding: 4px;
-            }
-            QGroupBox { border: 1px solid #dadada; border-radius: 8px; margin-top: 8px; padding-top: 8px; }
-        """)
+        """Совместимый вход для применения темы главного окна."""
+        self._apply_theme()
 
     def export_all_settings(self):
         """Экспортирует все настройки приложения в один YAML-файл."""
@@ -753,6 +1159,18 @@ class SchoolBell(QMainWindow):
         self.actionLocaleEn = QAction(self.tr("action_locale_en", "English"), self.menuLanguage)
         self.menuLanguage.addAction(self.actionLocaleRu)
         self.menuLanguage.addAction(self.actionLocaleEn)
+
+        # Подменю темы оформления (без изменения формата настроек)
+        self.menuTheme = QMenu(self.tr("menu_theme", "Theme"), self.menuSettings)
+        self.actionThemeLight = QAction(self.tr("action_theme_light", "Light"), self.menuTheme)
+        self.actionThemeDark = QAction(self.tr("action_theme_dark", "Dark"), self.menuTheme)
+        self.theme_group = QActionGroup(self)
+        self.theme_group.setExclusive(True)
+        for theme_action in (self.actionThemeLight, self.actionThemeDark):
+            theme_action.setCheckable(True)
+            self.theme_group.addAction(theme_action)
+        self.menuTheme.addAction(self.actionThemeLight)
+        self.menuTheme.addAction(self.actionThemeDark)
         
         self.menuSettings.addAction(self.actionSounds)
         self.menuSettings.addAction(self.actionMusic)
@@ -765,6 +1183,7 @@ class SchoolBell(QMainWindow):
         self.actionLog = QAction(
             self.tr("action_log", "Журнал событий..."), self)
         self.menuSettings.addAction(self.actionLog)
+        self.menuSettings.addMenu(self.menuTheme)
         self.menuSettings.addMenu(self.menuLanguage)
         menubar.addMenu(self.menuSettings)
         
@@ -798,6 +1217,8 @@ class SchoolBell(QMainWindow):
         self.actionLocaleEn.triggered.connect(lambda: self.set_locale("en"))
         self.actionAbout.triggered.connect(self.show_about)
         self.actionToday.triggered.connect(self.set_today_schedule)
+        self.actionThemeLight.triggered.connect(lambda checked=False: self.set_theme(THEME_LIGHT))
+        self.actionThemeDark.triggered.connect(lambda checked=False: self.set_theme(THEME_DARK))
 
     def show_about(self):
         """Показать диалог 'О программе'"""
@@ -1056,22 +1477,27 @@ class SchoolBell(QMainWindow):
         self.statusLabel.setTextFormat(Qt.RichText)
         self.statusLabel.setText(status)
         
-        # === ОБНОВЛЕНИЕ ЗАГОЛОВКА ОКНА С COUNTDOWN ===
+        # === ОБНОВЛЕНИЕ ЗАГОЛОВКА ОКНА И ОБРАТНОГО ОТСЧЁТА ===
         base_title = self.tr("app_title")
         if cur and seconds_left is not None:
             mins = seconds_left // 60
             secs = seconds_left % 60
             bell_label = "до звонка" if self.current_locale == "ru" else "to bell"
-            window_title = f"{base_title} — {mins}:{secs:02d} {bell_label}"
+            countdown_text = f"{mins}:{secs:02d} {bell_label}"
+            window_title = f"{base_title} — {countdown_text}"
         elif next_seconds is not None and next_seconds > 0:
             mins = next_seconds // 60
             secs = next_seconds % 60
             next_label = "до урока" if self.current_locale == "ru" else "to lesson"
-            window_title = f"{base_title} — {mins}:{secs:02d} {next_label}"
+            countdown_text = f"{mins}:{secs:02d} {next_label}"
+            window_title = f"{base_title} — {countdown_text}"
         else:
+            countdown_text = self.tr("countdown_none", "Звонков нет")
             window_title = base_title
 
         self.setWindowTitle(window_title)
+        if hasattr(self, "countdown_label"):
+            self.countdown_label.setText(countdown_text)
 
         # Обновляем tooltip трея с countdown и ближайшими звонками
         if self.tray_icon:
@@ -1160,10 +1586,14 @@ class SchoolBell(QMainWindow):
         rows = self.scheduleTable.rowCount()
         today = now.date()
 
-        # Используем только светлую тему
-        color_current = COLOR_CURRENT_LIGHT
-        color_soon = COLOR_SOON_LIGHT
-        color_normal = COLOR_NORMAL_LIGHT
+        # Используем цвета активной темы главного окна.
+        theme_colors = THEMES.get(
+            getattr(self, "current_theme", THEME_LIGHT), THEMES[THEME_LIGHT]
+        )
+        color_current = QColor(theme_colors["table_current"])
+        color_soon = QColor(theme_colors["table_soon"])
+        color_normal = QColor(theme_colors["table_normal"])
+        text_color = QColor(theme_colors["text"])
         
         # Найти индекс последнего завершившегося урока
         last_ended_row = None
@@ -1197,6 +1627,7 @@ class SchoolBell(QMainWindow):
                     item = self.scheduleTable.item(r, c)
                     if item:
                         item.setBackground(bg)
+                        item.setForeground(text_color)
 
             except Exception:
                 # Игнорируем ошибки парсинга времени для пустых или некорректных строк
@@ -1559,14 +1990,25 @@ class SchoolBell(QMainWindow):
     def _retranslate_ui(self):
         texts = self._texts(self.current_locale)
         self.setWindowTitle(texts["app_title"])
+        if hasattr(self, "header_title"):
+            self.header_title.setText(texts["app_title"])
+        if hasattr(self, "schedule_card_title"):
+            self.schedule_card_title.setText(texts.get("card_schedule", "Расписание звонков"))
+        if hasattr(self, "playback_card_title"):
+            self.playback_card_title.setText(texts.get("card_playback", "Ручной запуск"))
 
         self._update_day_buttons_style()
 
         self.statusLabel.setText(texts["status_ready"])
-        self.bells_checkbox.setText(texts["chk_bells"])
-        self.music_checkbox.setText(texts["chk_music"])
-        self.anthem_checkbox.setText(texts["chk_anthem"])
-        self.announcement_checkbox.setText(texts["chk_announcement"])
+        for checkbox_key, checkbox in (
+            ("chk_bells", self.bells_checkbox),
+            ("chk_music", self.music_checkbox),
+            ("chk_anthem", self.anthem_checkbox),
+            ("chk_announcement", self.announcement_checkbox),
+        ):
+            full_text = texts[checkbox_key]
+            checkbox.setText(self._volume_checkbox_display_text(checkbox_key, full_text))
+            checkbox.setToolTip(full_text)
         self.volumeGroup.setTitle(texts["volume_group"])
         for volume_type, control in self.volume_controls.items():
             control.set_title(texts[f"volume_{volume_type}"])
@@ -1600,6 +2042,10 @@ class SchoolBell(QMainWindow):
         self.menuLanguage.setTitle(texts["menu_language"])
         self.actionLocaleRu.setText(texts["action_locale_ru"])
         self.actionLocaleEn.setText(texts["action_locale_en"])
+        if hasattr(self, "menuTheme"):
+            self.menuTheme.setTitle(texts.get("menu_theme", "Тема"))
+            self.actionThemeLight.setText(texts.get("action_theme_light", "Светлая"))
+            self.actionThemeDark.setText(texts.get("action_theme_dark", "Тёмная"))
 
         self.menuHelp.setTitle(texts["menu_help"])
         self.actionAbout.setText(texts["action_about"])

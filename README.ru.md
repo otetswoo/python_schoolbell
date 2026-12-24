@@ -44,7 +44,7 @@ sudo apt install ./SchoolBell_1.0.5_all.deb
 
 ```sh
 bash build_scripts/build_rpm.sh
-sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.0.5_noarch.rpm)"
+sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.1.0_noarch.rpm)"
 ```
 
 `-y` отвечает «да» на запрос apt; `--` завершает разбор опций, чтобы путь считался файлом пакета, а не ключом; `$(realpath …)` даёт полный путь к локальному файлу в `dist/`. Команда ставит файл с диска и ничего не скачивает. Установщика одной строкой `curl … | bash` нет: в репозитории отсутствует `install.sh`, и в релизе он не опубликован. Пакетов RPM и AppImage в релизе тоже нет — их можно собрать из исходников. Требования, удаление и подробности — в [docs/ru/install.md](docs/ru/install.md).

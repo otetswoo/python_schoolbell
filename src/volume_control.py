@@ -84,31 +84,11 @@ class VolumeControl(QWidget):
     def set_active(self, active):
         """Dim the control when playback is disabled without disabling the slider."""
         self._active = bool(active)
-        if self._active:
-            self.title_label.setStyleSheet("")
-            self.value_label.setStyleSheet("")
-            self.slider.setStyleSheet("")
-            return
-
-        muted_text = "color: #8a8f98;"
-        self.title_label.setStyleSheet(muted_text)
-        self.value_label.setStyleSheet(muted_text)
-        if self.orientation == Qt.Vertical:
-            groove = "QSlider::groove:vertical"
-            handle = "QSlider::handle:vertical"
-            add_page = "QSlider::add-page:vertical"
-            sub_page = "QSlider::sub-page:vertical"
-        else:
-            groove = "QSlider::groove:horizontal"
-            handle = "QSlider::handle:horizontal"
-            add_page = "QSlider::add-page:horizontal"
-            sub_page = "QSlider::sub-page:horizontal"
-        self.slider.setStyleSheet(f"""
-            {groove} {{ background: #d5d8dd; border-radius: 3px; }}
-            {sub_page} {{ background: #c5c9d0; border-radius: 3px; }}
-            {add_page} {{ background: #eceff3; border-radius: 3px; }}
-            {handle} {{ background: #9aa1aa; border: 1px solid #858b94; border-radius: 6px; }}
-        """)
+        self.setProperty("active", "true" if self._active else "false")
+        for widget in (self, self.title_label, self.value_label, self.slider):
+            widget.style().unpolish(widget)
+            widget.style().polish(widget)
+            widget.update()
 
     def _set_value_label(self, value):
         self.value_label.setText(f"{value}%")

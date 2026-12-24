@@ -2,7 +2,7 @@
 # Primary target: ALT Linux. Fedora-compatible dependency names are selected
 # automatically by the conditional below.
 
-%{!?app_version:%global app_version 1.0.5}
+%{!?app_version:%global app_version 1.1.0}
 %global debug_package %{nil}
 
 Name:           school-bell

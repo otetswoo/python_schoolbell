@@ -30,7 +30,7 @@
   <a href="https://github.com/otetswoo/python_schoolbell/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Linux-ff9a3c?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux"></a>
 </p>
 
-The latest release is **1.0.5** (tag `1.0.5`, published 2026-11-17). It contains one package:
+The latest published release is **1.0.5** (tag `1.0.5`, published 2026-11-17). The current source version is **1.2.1**. The release contains one package:
 
 - [`SchoolBell_1.0.5_all.deb`](https://github.com/otetswoo/python_schoolbell/releases/download/1.0.5/SchoolBell_1.0.5_all.deb) — DEB package for Debian and Ubuntu.
 
@@ -44,7 +44,7 @@ On ALT Linux, build the RPM package from source and install it with `apt-get`:
 
 ```sh
 bash build_scripts/build_rpm.sh
-sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.1.1_noarch.rpm)"
+sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.2.1_noarch.rpm)"
 ```
 
 `-y` answers yes to apt's prompt; `--` ends option parsing so the path is treated as a package file, not an option; `$(realpath …)` gives the full path to the local file in `dist/`. The command installs a file from disk and downloads nothing. There is no one-line `curl … | bash` installer: the repository has no `install.sh` and the release does not publish one. RPM and AppImage packages are not in the release either; both can be built from source. Requirements, removal and other details are in [docs/install.md](docs/install.md).
@@ -56,7 +56,7 @@ sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.1.1_noarch.rpm)"
 **🗓️ Schedule**
 - Two templates — regular and shortened — with a weekday assignment that can be set to “no classes”.
 - Lesson start and end times and break duration; the current lesson and next bell are highlighted.
-- Countdown to the next bell in the window title and tray tooltip.
+- Countdown to the next bell or lesson in the bottom bar and tray tooltip.
 
 **🔔 Automatic bells**
 - Start-of-lesson and end-of-lesson bells follow the selected day's schedule.
@@ -64,7 +64,7 @@ sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.1.1_noarch.rpm)"
 - Protection against triggering the same event twice.
 
 **🎵 Break music**
-- Several music folders at once, including nested folders; random track choice and exclusions.
+- Several music folders at once, including nested folders; folders can be added and removed; random track choice and exclusions.
 - Start delay from 0 to 10 minutes after the bell.
 - Tracks are not repeated during the day until all available tracks are used.
 
@@ -75,6 +75,7 @@ sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.1.1_noarch.rpm)"
 
 **🏖️ Holidays**
 - Holiday periods with inclusive start and end dates; automatic, forced-on and forced-off modes.
+- Holiday dates can be chosen in a calendar or entered manually as day, month and year.
 - On holidays automatic bells, anthem, announcements and music do not start, and automatically started music stops.
 - Events missed during holidays do not start after the holidays end.
 
@@ -86,12 +87,15 @@ sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.1.1_noarch.rpm)"
 **🛠️ Service**
 - System tray (“Show”, “Today”, “Exit”) and an event log with an error filter.
 - Export and import of all settings as YAML; `preferences.yml.bak` backup before saving.
-- Russian and English main interface; some service dialogs are Russian-only.
+- Light and dark themes and automatic startup at login.
+- Built-in **Help → User Guide** with setup and workflow explanations.
+- Full Russian and English interface, including settings dialogs and the user guide.
 - The table switches to the current day when the date changes, including after sleep.
 
 **💻 Platform**
 - Linux only (X11 or Wayland session); Python 3.10+, PySide6 (Qt 6), PyYAML.
 - DEB and RPM use the system Python and PySide6; build scripts are in `build_scripts/`.
+- DEB and RPM install the launcher, desktop entry and icons in standard hicolor sizes for the application menu and dock.
 - The application has no command-line flags: start it as `school-bell` or `python3 school_bell.py`.
 
 ## Screenshots

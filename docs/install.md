@@ -4,7 +4,7 @@
 
 # Install and remove
 
-School Bell supports Linux only. The current source version is **1.1.0** (`VERSION` in `src/config.py`).
+School Bell supports Linux only. The current source version is **1.2.1** (`VERSION` in `src/config.py`).
 
 ## Requirements
 
@@ -61,7 +61,7 @@ bash build_scripts/build_rpm.sh
 Install the resulting RPM with `apt-get`:
 
 ```sh
-sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.1.1_noarch.rpm)"
+sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.2.1_noarch.rpm)"
 ```
 
 `-y` answers yes to the apt prompt. `--` ends option parsing, so the path is treated as a package file, not an option. `$(realpath …)` gives the full path to the local file in `dist/`; the command installs that file from disk and downloads nothing. If apt refuses to install an older package over a newer one, first confirm that a downgrade is intended, then add `-o APT::Get::allow-downgrade=true` to the same command. Do not add this option by default.
@@ -99,8 +99,8 @@ Build it with PyInstaller and appimagetool:
 ```sh
 python3 -m pip install --user pyinstaller
 bash build_scripts/build_appimage.sh
-chmod +x dist/SchoolBell_1.1.1_x86_64.AppImage
-./dist/SchoolBell_1.1.1_x86_64.AppImage
+chmod +x dist/SchoolBell_1.2.1_x86_64.AppImage
+./dist/SchoolBell_1.2.1_x86_64.AppImage
 ```
 
 The AppImage bundles Python, PySide6, Qt plugins and application resources, but compatibility still depends on the glibc of the build environment. Build it in an environment with an older glibc if older distributions are needed. FUSE may be unavailable: use `APPIMAGE_EXTRACT_AND_RUN=1` or extract the image. Verify sound playback on the target system. See [docs/building.md](building.md#3-appimage) for details.
@@ -127,21 +127,19 @@ This directory contains `preferences.yml`, `schedule.yml`, `music/` and `logs/`.
 
 ## Autostart
 
-The application does not configure autostart automatically. For a school computer, add it to session autostart using desktop tools. For example, in XFCE4: “Settings → Session and Startup → Application Autostart”. The launch command depends on the installation method:
+Autostart at login can be enabled or disabled in the main window: “Settings → Autostart at login”. The application creates or removes `~/.config/autostart/school-bell.desktop` (or `$XDG_CONFIG_HOME/autostart/school-bell.desktop` when `XDG_CONFIG_HOME` is set). The launch command is selected automatically for an installed package, an AppImage, or running from source.
 
-- installed package: `school-bell`;
-- running from source: `python3 /path/to/python_schoolbell/school_bell.py`.
-
-Example `~/.config/autostart/school-bell.desktop`:
+The autostart file is also compatible with desktop tools (GNOME, XFCE4, KDE). You can create it manually if needed, for example in XFCE4: “Settings → Session and Startup → Application Autostart”. Example:
 
 ```ini
 [Desktop Entry]
 Type=Application
 Name=School Bell
 Exec=school-bell
+Icon=school-bell
 Hidden=false
 X-GNOME-Autostart-enabled=true
-X-GNOME-Autostart-Delay=5
+X-GNOME-Autostart-Delay=10
 ```
 
-The 5-second delay gives the sound system time to initialize. If the computer is in an accessible place, also configure screen locking with desktop tools and a separate account for bell operation.
+The 10-second delay gives the sound system time to initialize. If the computer is in an accessible place, also configure screen locking with desktop tools and a separate account for bell operation.

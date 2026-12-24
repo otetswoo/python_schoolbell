@@ -4,6 +4,7 @@
 import os
 import sys
 import datetime
+from copy import deepcopy
 from pathlib import Path
 import platform
 from string import Template
@@ -17,7 +18,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtGui import (
     QColor, QFont, QKeySequence, QIcon, QAction, QActionGroup,
-    QPixmap, QPalette,
+    QPixmap, QPalette, QPainter,
 )
 from PySide6.QtCore import Qt, QTimer
 
@@ -32,6 +33,8 @@ from src.music_settings_dialog import MusicSettingsDialog
 from src.bell_settings_dialog import BellSettingsDialog
 from src.schedule_editor_dialog import ScheduleEditorDialog
 from src.gui.localization import LOCALIZATION
+from src.gui.theme import apply_application_theme
+from src import autostart
 from src.event_logger import EventLogger
 from src.volume_control import VolumeControl
 
@@ -42,6 +45,42 @@ COLOR_CURRENT_LIGHT = QColor("#c8e6c9")
 COLOR_SOON_LIGHT = QColor("#fff9c4")
 COLOR_NORMAL_LIGHT = QColor("#ffffff")
 PLAYBACK_TRIGGER_WINDOW_SECONDS = 60
+APP_ID = "school-bell"
+APP_ICON_NAME = APP_ID
+APP_ICON_PATH = Path(__file__).resolve().parent / "src" / "school_bell.png"
+FALLBACK_ICON_SIZES = (16, 24, 32, 48, 64, 128)
+
+
+def _make_scaled_icon(source, sizes=FALLBACK_ICON_SIZES):
+    """Собирает квадратную многомасштабную иконку из исходного PNG без изменения дизайна."""
+    icon = QIcon()
+    for size in sizes:
+        scaled = source.scaled(
+            size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation
+        )
+        canvas = QPixmap(size, size)
+        canvas.fill(Qt.transparent)
+        painter = QPainter(canvas)
+        painter.drawPixmap(
+            (size - scaled.width()) // 2,
+            (size - scaled.height()) // 2,
+            scaled,
+        )
+        painter.end()
+        icon.addPixmap(canvas)
+    return icon
+
+
+def load_app_icon():
+    """Возвращает установленную системную иконку, а для запуска из исходников — fallback."""
+    theme_icon = QIcon.fromTheme(APP_ICON_NAME)
+    if not theme_icon.isNull():
+        return theme_icon
+    if APP_ICON_PATH.exists():
+        source = QPixmap(str(APP_ICON_PATH))
+        if not source.isNull():
+            return _make_scaled_icon(source)
+    return QIcon()
 
 THEME_LIGHT = "light"
 THEME_DARK = "dark"
@@ -64,6 +103,7 @@ THEMES = {
         "danger": "#dc3f3f",
         "danger_hover": "#c73333",
         "danger_text": "#ffffff",
+        "danger_soft": "#fff3f3",
         "table_current": "#e8f0fe",
         "table_soon": "#fff7d6",
         "table_normal": "#ffffff",
@@ -88,6 +128,7 @@ THEMES = {
         "danger": "#e05252",
         "danger_hover": "#f06464",
         "danger_text": "#ffffff",
+        "danger_soft": "#4a2020",
         "table_current": "#1d3557",
         "table_soon": "#3a3320",
         "table_normal": "#1e242c",
@@ -240,17 +281,7 @@ QWidget#centralWidget #volumeControl[active="false"] QSlider::handle:horizontal 
     background-color: $disabled;
     border-color: $disabled;
 }
-QPushButton#bellButton {
-    background-color: $accent;
-    color: $accent_text;
-    border: 1px solid $accent;
-    border-radius: 6px;
-    padding: 0 10px;
-    font-size: 12px;
-    font-weight: 600;
-}
-QPushButton#bellButton:hover { background-color: $accent_hover; }
-QPushButton#musicButton, QPushButton#anthemButton, QPushButton#announcementButton {
+QPushButton#bellButton, QPushButton#musicButton, QPushButton#anthemButton, QPushButton#announcementButton {
     background-color: $surface_alt;
     color: $text;
     border: 1px solid $border;
@@ -258,8 +289,22 @@ QPushButton#musicButton, QPushButton#anthemButton, QPushButton#announcementButto
     padding: 0 8px;
     font-size: 12px;
 }
-QPushButton#musicButton:hover, QPushButton#anthemButton:hover, QPushButton#announcementButton:hover {
+QPushButton#bellButton:hover, QPushButton#musicButton:hover, QPushButton#anthemButton:hover, QPushButton#announcementButton:hover {
     background-color: $border_soft;
+}
+QPushButton#bellButton[playing="true"],
+QPushButton#musicButton[playing="true"],
+QPushButton#anthemButton[playing="true"],
+QPushButton#announcementButton[playing="true"] {
+    background-color: $accent;
+    color: $accent_text;
+    border-color: $accent;
+}
+QPushButton#bellButton[playing="true"]:hover,
+QPushButton#musicButton[playing="true"]:hover,
+QPushButton#anthemButton[playing="true"]:hover,
+QPushButton#announcementButton[playing="true"]:hover {
+    background-color: $accent_hover;
 }
 QPushButton#stopButton {
     background-color: $danger;
@@ -326,74 +371,70 @@ QMenu::indicator { width: 12px; height: 12px; }
 
 class AnnouncementSelectDialog(QDialog):
     """Диалог выбора объявления для экстренного запуска."""
-    
+
     def __init__(self, parent, active_announcements):
-        """
-        Args:
-            parent: родительское окно
-            active_announcements: список кортежей (index, announcement_dict)
-        """
         super().__init__(parent)
-        self.setWindowTitle("📢 Выберите объявление")
+        self.locale = getattr(parent, "current_locale", "ru")
+        self.tr_fn = parent.tr if parent is not None and hasattr(parent, "tr") else (
+            lambda key, fallback=None: fallback if fallback is not None else key
+        )
+        self.setWindowTitle(self.tr_fn("select_announcement_title", "📢 Выберите объявление"))
         self.resize(500, 350)
         self.selected_index = None
-        
+
         layout = QVBoxLayout()
         self.setLayout(layout)
-        
-        info = QLabel("Выберите объявление для воспроизведения:")
+
+        info = QLabel(self.tr_fn("select_announcement_info", "Выберите объявление для воспроизведения:"))
         info.setWordWrap(True)
         layout.addWidget(info)
-        
-        # Список объявлений
+
         self.list_widget = QListWidget()
         self.list_widget.setSelectionMode(QListWidget.SingleSelection)
-        
+
+        day_names_en = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        day_names_all = WEEK_DAYS_RU if self.locale == "ru" else day_names_en
         for idx, ann in active_announcements:
             file_path = ann.get("file", "")
-            file_name = file_path.split("/")[-1] if file_path else "(не выбран)"
-            
-            # Формируем описание
+            file_name = file_path.split("/")[-1] if file_path else self.tr_fn("ann_not_selected", "(не выбран)")
+
             repeat_days = ann.get("repeat_days", [])
             date_str = ann.get("date", "")
             time_str = ann.get("time", "")
-            
+
             if repeat_days:
-                # Преобразуем дни недели в русские названия
-                day_names = []
-                for day in repeat_days:
-                    if day in WEEK_DAYS:
-                        day_idx = WEEK_DAYS.index(day)
-                        day_names.append(WEEK_DAYS_RU[day_idx])
-                type_text = f"🔄 Повторяется: {', '.join(day_names)}"
+                day_names = [
+                    day_names_all[WEEK_DAYS.index(day)]
+                    for day in repeat_days
+                    if day in WEEK_DAYS
+                ]
+                type_text = self.tr_fn("ann_recurring_days", "🔄 Повторяется: {0}").format(", ".join(day_names))
             elif date_str:
-                type_text = f"📅 Одноразовое ({date_str})"
+                type_text = self.tr_fn("ann_one_time_date", "📅 Одноразовое ({0})").format(date_str)
             else:
-                type_text = "❓ Неизвестный тип"
-            
-            item_text = f"{file_name}\n   {type_text}, время: {time_str}"
+                type_text = self.tr_fn("ann_unknown_type", "❓ Неизвестный тип")
+
+            item_text = f"{file_name}\n   {type_text}, {self.tr_fn('ann_time_suffix', 'время: {0}').format(time_str)}"
             item = QListWidgetItem(item_text)
-            item.setData(Qt.UserRole, idx)  # Сохраняем индекс объявления
+            item.setData(Qt.UserRole, idx)
             self.list_widget.addItem(item)
-        
+
         self.list_widget.itemDoubleClicked.connect(self.on_item_double_clicked)
         layout.addWidget(self.list_widget)
-        
-        # Кнопки
+
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
-        
-        cancel_btn = QPushButton("Отмена")
+
+        cancel_btn = QPushButton(self.tr_fn("btn_cancel", "Отмена"))
         cancel_btn.clicked.connect(self.reject)
         btn_layout.addWidget(cancel_btn)
-        
+
         ok_btn = QPushButton("OK")
         ok_btn.clicked.connect(self.accept)
         btn_layout.addWidget(ok_btn)
-        
+
         layout.addLayout(btn_layout)
-        
-        # Выделяем первый элемент
+
         if self.list_widget.count() > 0:
             self.list_widget.setCurrentRow(0)
     
@@ -532,6 +573,25 @@ class SchoolBell(QMainWindow):
             self.musicProgress.setValue(0)
             self.musicTimeLabel.setText(f"{self._format_ms(position)} / --:--")
 
+    def _update_playing_buttons(self):
+        """Подсвечивает кнопку ручного запуска, пока звучит её уведомление."""
+        if not hasattr(self, "bell_btn"):
+            return
+        sound_type = getattr(self.sound_player, "current_type", None)
+        active_map = {
+            self.bell_btn: sound_type in ("start", "end"),
+            self.music_btn: sound_type == "music",
+            self.anthem_btn: sound_type == "anthem",
+            self.announcement_btn: sound_type == "announcement",
+        }
+        for button, is_active in active_map.items():
+            value = "true" if is_active else "false"
+            if button.property("playing") != value:
+                button.setProperty("playing", value)
+                button.style().unpolish(button)
+                button.style().polish(button)
+                button.update()
+
     def _refresh_holidays_state(self, force=False):
         """Пересчитывает фактическое состояние каникул по текущей дате."""
         previous = self._holidays_active
@@ -599,6 +659,7 @@ class SchoolBell(QMainWindow):
     def init_ui(self):
         # Создаем интерфейс программно, сохраняя существующие виджеты и обработчики.
         self.setWindowTitle(self.tr("app_title"))
+        self.setWindowIcon(load_app_icon())
         self.setObjectName("schoolBellMain")
         self.setMinimumSize(640, 600)
         self.resize(660, 660)
@@ -622,8 +683,7 @@ class SchoolBell(QMainWindow):
         logo_label.setObjectName("appLogo")
         logo_label.setFixedSize(22, 22)
         logo_label.setAlignment(Qt.AlignCenter)
-        logo_path = Path(__file__).resolve().parent / "src" / "school_bell.png"
-        logo_pixmap = QPixmap(str(logo_path)) if logo_path.exists() else QPixmap()
+        logo_pixmap = QPixmap(str(APP_ICON_PATH)) if APP_ICON_PATH.exists() else QPixmap()
         if not logo_pixmap.isNull():
             logo_label.setPixmap(
                 logo_pixmap.scaled(22, 22, Qt.KeepAspectRatio, Qt.SmoothTransformation)
@@ -636,12 +696,6 @@ class SchoolBell(QMainWindow):
         self.header_title.setObjectName("headerTitle")
         header_layout.addWidget(self.header_title)
         header_layout.addStretch(1)
-
-        self.countdown_label = QLabel("")
-        self.countdown_label.setObjectName("countdownLabel")
-        self.countdown_label.setAlignment(Qt.AlignCenter)
-        self.countdown_label.setMinimumWidth(110)
-        header_layout.addWidget(self.countdown_label)
         main_layout.addWidget(header_bar)
 
         # === ВЫБОР ДНЯ И НАВИГАЦИЯ ===
@@ -658,18 +712,25 @@ class SchoolBell(QMainWindow):
         self.days_layout.setSpacing(2)
 
         self.day_buttons = {}
+        day_names_en = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
         for i, (short_ru, short_en) in enumerate(
             zip(WEEK_DAYS_SHORT, WEEK_DAYS_SHORT_EN)
         ):
             short = short_ru if self.current_locale == "ru" else short_en
             full = WEEK_DAYS_RU[i]
+            full_display = full if self.current_locale == "ru" else day_names_en[i]
 
             btn = QPushButton(short)
             btn.setObjectName("dayButton")
             btn.setCheckable(True)
             btn.setFixedHeight(26)
             btn.setProperty("weekend", "true" if i >= 5 else "false")
-            btn.setToolTip(full + "\nЛКМ - выбрать день\nПКМ - переключить вариант расписания")
+            btn.setToolTip(
+                self.tr(
+                    "day_tooltip",
+                    "{day}\nЛКМ - выбрать день\nПКМ - переключить вариант расписания",
+                ).format(day=full_display)
+            )
             btn.clicked.connect(lambda checked=False, d=full: self.select_day(d))
             btn.setContextMenuPolicy(Qt.CustomContextMenu)
             btn.customContextMenuRequested.connect(lambda pos, d=full: self.on_day_clicked(d))
@@ -849,12 +910,18 @@ class SchoolBell(QMainWindow):
         self.status_bar = status_bar
         status_layout = QHBoxLayout(status_bar)
         status_layout.setContentsMargins(10, 3, 10, 3)
-        status_layout.setSpacing(6)
+        status_layout.setSpacing(8)
         self.statusLabel = QLabel(self.tr("status_ready", "Ready"))
         self.statusLabel.setObjectName("statusLabel")
         self.statusLabel.setMinimumHeight(24)
+        self.statusLabel.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.statusLabel.setWordWrap(True)
         status_layout.addWidget(self.statusLabel, 1)
+        self.countdown_label = QLabel("")
+        self.countdown_label.setObjectName("countdownLabel")
+        self.countdown_label.setAlignment(Qt.AlignCenter)
+        self.countdown_label.setMinimumWidth(110)
+        status_layout.addWidget(self.countdown_label)
         main_layout.addWidget(status_bar)
 
         # Создаем меню вручную
@@ -880,7 +947,41 @@ class SchoolBell(QMainWindow):
 
         # Настраиваем меню и тему
         self.setup_menu()
+        self._update_autostart_action()
         self.set_theme(getattr(self, "current_theme", THEME_LIGHT))
+
+    def _update_autostart_action(self):
+        """Синхронизирует галочку автозапуска с XDG autostart."""
+        if not hasattr(self, "actionAutostart") or self.actionAutostart is None:
+            return
+        self.actionAutostart.blockSignals(True)
+        try:
+            enabled = autostart.is_autostart_enabled()
+        except Exception:
+            enabled = False
+        self.actionAutostart.setChecked(enabled)
+        self.actionAutostart.blockSignals(False)
+
+    def _on_autostart_toggled(self, checked):
+        try:
+            autostart.set_autostart(bool(checked))
+        except Exception as exc:
+            QMessageBox.warning(
+                self,
+                self.tr("error_title", "Ошибка"),
+                self.tr("autostart_error", "Не удалось изменить автозапуск: {0}").format(exc),
+            )
+            self._update_autostart_action()
+            return
+        self.logger.log_event(
+            "info", f"Autostart {'enabled' if checked else 'disabled'}"
+        )
+        self.statusLabel.setText(
+            self.tr(
+                "autostart_enabled" if checked else "autostart_disabled",
+                "Автозапуск включён" if checked else "Автозапуск выключен",
+            )
+        )
 
     def _volume_checkbox_display_text(self, checkbox_key, full_text):
         """Короткая подпись для узкой карточки громкости, полный текст — в tooltip."""
@@ -982,8 +1083,11 @@ class SchoolBell(QMainWindow):
         widget.setPalette(palette)
 
     def _apply_theme(self):
-        """Применяет QSS и палитру выбранной темы только к главному окну."""
+        """Применяет QSS и палитру выбранной темы к главному окну и диалогам."""
         colors = THEMES.get(getattr(self, "current_theme", THEME_LIGHT), THEMES[THEME_LIGHT])
+        app = QApplication.instance()
+        if app is not None:
+            apply_application_theme(app, colors)
         central = self.centralWidget()
         if central is None:
             return
@@ -1026,6 +1130,54 @@ class SchoolBell(QMainWindow):
         """Совместимый вход для применения темы главного окна."""
         self._apply_theme()
 
+    def _build_export_data(self):
+        """Формирует полный снимок настроек, включая действующие значения по умолчанию."""
+        preferences = deepcopy(self.config.preferences or {})
+
+        sounds = getattr(self, "sounds", None)
+        if isinstance(sounds, dict):
+            preferences["sounds"] = dict(sounds)
+        preferences["volumes"] = self.config.get_volumes()
+        bells = preferences.get("bells")
+        if not isinstance(bells, dict):
+            bells = {}
+        bells["enabled"] = self.bells_enabled
+        preferences["bells"] = bells
+        preferences["music"] = self.config.get_music_settings()
+        preferences["anthem"] = self.config.get_anthem_settings()
+        preferences["announcements_enabled"] = self.announcement_enabled
+        preferences["holidays"] = self.config.get_holidays()
+        preferences["announcements"] = deepcopy(self.config.get_announcements())
+        preferences["locale"] = self.current_locale
+        preferences["variants"] = {
+            WEEK_DAYS[i]: self.day_variants.get(day_ru, "usual")
+            for i, day_ru in enumerate(WEEK_DAYS_RU)
+        }
+
+        schedule = deepcopy(self.config.schedule_data or {})
+        schedule["days"] = {
+            WEEK_DAYS[i]: self.day_variants.get(day_ru, "usual")
+            for i, day_ru in enumerate(WEEK_DAYS_RU)
+        }
+
+        return {
+            "meta": {
+                "app": "school_bell",
+                "version": "2",
+                "exported_at": datetime.datetime.now().isoformat(),
+            },
+            "schedule": schedule,
+            "preferences": preferences,
+            "runtime": {
+                "day_variants": dict(self.day_variants),
+                "current_locale": self.current_locale,
+                "current_theme": getattr(self, "current_theme", THEME_LIGHT),
+                # В расписании интерфейса есть редактируемые по дням варианты,
+                # которые могут отличаться от общего шаблона schedule["schedules"].
+                "schedule_variants": deepcopy(self.schedule_variants),
+            },
+        }
+
     def export_all_settings(self):
         """Экспортирует все настройки приложения в один YAML-файл."""
         fname, _ = QFileDialog.getSaveFileName(
@@ -1040,20 +1192,7 @@ class SchoolBell(QMainWindow):
         try:
             import yaml
 
-            export_data = {
-                "meta": {
-                    "app": "school_bell",
-                    "version": "1",
-                    "exported_at": datetime.datetime.now().isoformat(),
-                },
-                "schedule": self.config.schedule_data or {},
-                "preferences": self.config.preferences or {},
-                "runtime": {
-                    "day_variants": self.day_variants,
-                    "current_locale": self.current_locale,
-                },
-            }
-
+            export_data = self._build_export_data()
             with open(fname, "w", encoding="utf-8") as f:
                 yaml.dump(export_data, f, allow_unicode=True, default_flow_style=False, sort_keys=False)
 
@@ -1075,15 +1214,71 @@ class SchoolBell(QMainWindow):
             import yaml
             with open(fname, "r", encoding="utf-8") as f:
                 data = yaml.safe_load(f) or {}
-            self.config.schedule_data = data.get("schedule", {}) or {}
-            self.config.preferences = data.get("preferences", {}) or {}
-            self.current_locale = data.get("runtime", {}).get("current_locale", self.config.get_locale())
+            if not isinstance(data, dict):
+                raise ValueError(self.tr("import_invalid_format", "Некорректный формат файла настроек"))
+
+            schedule_data = data.get("schedule")
+            if not isinstance(schedule_data, dict):
+                schedule_data = {}
+            preferences = data.get("preferences")
+            if not isinstance(preferences, dict):
+                preferences = {}
+            runtime = data.get("runtime")
+            if not isinstance(runtime, dict):
+                runtime = {}
+
+            self.config.schedule_data = deepcopy(schedule_data)
+            self.config.preferences = deepcopy(preferences)
+
+            runtime_locale = runtime.get("current_locale")
+            if runtime_locale in ("ru", "en"):
+                self.current_locale = runtime_locale
+            else:
+                self.current_locale = self.config.get_locale()
+            self.config.set_locale(self.current_locale)
+            self.load_data()
+
+            runtime_day_variants = runtime.get("day_variants")
+            if isinstance(runtime_day_variants, dict):
+                for i, day_ru in enumerate(WEEK_DAYS_RU):
+                    variant = runtime_day_variants.get(day_ru)
+                    if variant is None:
+                        variant = runtime_day_variants.get(WEEK_DAYS[i])
+                    if variant in ("usual", "short", "none"):
+                        self.day_variants[day_ru] = variant
+
+            runtime_schedule_variants = runtime.get("schedule_variants")
+            if isinstance(runtime_schedule_variants, dict):
+                for key in WEEK_DAYS:
+                    source = runtime_schedule_variants.get(key)
+                    if not isinstance(source, dict):
+                        continue
+                    for variant in ("usual", "short"):
+                        lessons = source.get(variant)
+                        if isinstance(lessons, list):
+                            self.schedule_variants[key][variant] = [
+                                deepcopy(lesson)
+                                for lesson in lessons
+                                if isinstance(lesson, dict)
+                            ]
+                    self.schedule_variants[key]["none"] = []
+
+            for day_ru in WEEK_DAYS_RU:
+                self.config.set_day_variant(day_ru, self.day_variants.get(day_ru, "usual"))
+
             self.config.save_schedule(self.config.schedule_data)
             self.config.save_preferences(self.config.preferences)
-            self.load_data()
             self._sync_volume_controls_from_config()
             self._sync_playback_state_from_config()
             self._retranslate_ui()
+            if runtime.get("current_theme") in THEMES:
+                self.set_theme(runtime["current_theme"])
+            if self.current_day in WEEK_DAYS_RU:
+                self.select_day(self.current_day)
+            else:
+                self.set_today_schedule()
+            self._refresh_holidays_state(force=True)
+            self.update_ui()
             QMessageBox.information(self, "OK", self.tr("import_settings_done", "Settings imported successfully"))
         except Exception as e:
             QMessageBox.critical(self, self.tr("error_title", "Error"), str(e))
@@ -1184,12 +1379,21 @@ class SchoolBell(QMainWindow):
             self.tr("action_log", "Журнал событий..."), self)
         self.menuSettings.addAction(self.actionLog)
         self.menuSettings.addMenu(self.menuTheme)
+        self.actionAutostart = QAction(
+            self.tr("action_autostart", "Start automatically at login"),
+            self.menuSettings,
+        )
+        self.actionAutostart.setCheckable(True)
+        self.menuSettings.addAction(self.actionAutostart)
         self.menuSettings.addMenu(self.menuLanguage)
         menubar.addMenu(self.menuSettings)
         
         # Меню Help
         self.menuHelp = QMenu(self.tr("menu_help", "Help"), menubar)
+        self.actionHelp = QAction(self.tr("action_help", "Руководство пользователя"), self)
         self.actionAbout = QAction(self.tr("action_about", "About"), self)
+        self.menuHelp.addAction(self.actionHelp)
+        self.menuHelp.addSeparator()
         self.menuHelp.addAction(self.actionAbout)
         menubar.addMenu(self.menuHelp)
         
@@ -1215,10 +1419,18 @@ class SchoolBell(QMainWindow):
         self.actionLog.triggered.connect(self.show_log_viewer)
         self.actionLocaleRu.triggered.connect(lambda: self.set_locale("ru"))
         self.actionLocaleEn.triggered.connect(lambda: self.set_locale("en"))
+        self.actionHelp.triggered.connect(self.show_help)
         self.actionAbout.triggered.connect(self.show_about)
         self.actionToday.triggered.connect(self.set_today_schedule)
         self.actionThemeLight.triggered.connect(lambda checked=False: self.set_theme(THEME_LIGHT))
         self.actionThemeDark.triggered.connect(lambda checked=False: self.set_theme(THEME_DARK))
+        self.actionAutostart.toggled.connect(self._on_autostart_toggled)
+
+    def show_help(self):
+        """Показать окно справки по настройке и работе программы."""
+        from src.help_dialog import HelpDialog
+        dlg = HelpDialog(self, self.tr, self.current_locale)
+        dlg.exec()
 
     def show_about(self):
         """Показать диалог 'О программе'"""
@@ -1242,7 +1454,7 @@ class SchoolBell(QMainWindow):
                 self.config.schedule_data["schedules"] = schedules_to_save
                 self.config.save_schedule(self.config.schedule_data)
             self.select_day(self.current_day)  # обновить таблицу
-            QMessageBox.information(self, "OK", "Шаблоны обновлены и сохранены")
+            QMessageBox.information(self, "OK", self.tr("templates_saved", "Шаблоны обновлены и сохранены"))
 
     def load_data(self):
         prefs = self.config.preferences
@@ -1360,6 +1572,14 @@ class SchoolBell(QMainWindow):
             # Меняем текст кнопки в зависимости от варианта
             idx = WEEK_DAYS_RU.index(day_ru)
             short = WEEK_DAYS_SHORT[idx] if self.current_locale == "ru" else WEEK_DAYS_SHORT_EN[idx]
+            day_names_en = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+            full_display = day_ru if self.current_locale == "ru" else day_names_en[idx]
+            btn.setToolTip(
+                self.tr(
+                    "day_tooltip",
+                    "{day}\nЛКМ - выбрать день\nПКМ - переключить вариант расписания",
+                ).format(day=full_display)
+            )
 
             if variant == "short":
                 suffix = "(К)" if self.current_locale == "ru" else "(S)"
@@ -1399,7 +1619,7 @@ class SchoolBell(QMainWindow):
 
     def edit_schedule(self):
         if not self.current_day:
-            QMessageBox.warning(self, "Ошибка", "Выберите день")
+            QMessageBox.warning(self, self.tr("error_title", "Ошибка"), self.tr("select_day_warning", "Выберите день"))
             return
 
         idx = WEEK_DAYS_RU.index(self.current_day)
@@ -1411,7 +1631,7 @@ class SchoolBell(QMainWindow):
             new_lessons = dlg.get_lessons()
             self.schedule_variants[key][self.current_variant] = new_lessons
             self.select_day(self.current_day)
-            QMessageBox.information(self, "OK", "Расписание обновлено")
+            QMessageBox.information(self, "OK", self.tr("schedule_updated", "Расписание обновлено"))
 
     def update_ui(self):
         now = datetime.datetime.now()
@@ -1447,7 +1667,8 @@ class SchoolBell(QMainWindow):
         cur, seconds_left, next_seconds, is_break = self.get_current_lesson(now)
 
         if cur:
-            lesson_text = f"Урок {cur.get('num')}" if self.current_locale == "ru" else f"Lesson {cur.get('num')}"
+            lesson_num = self._get_lesson_number(cur)
+            lesson_text = f"Урок {lesson_num}" if self.current_locale == "ru" else f"Lesson {lesson_num}"
             status += f"   |   {lesson_text}"
         elif is_break:
             break_text = "Перемена" if self.current_locale == "ru" else "Break"
@@ -1465,6 +1686,7 @@ class SchoolBell(QMainWindow):
             self.trackLabel.setVisible(False)
 
         self._update_playback_progress()
+        self._update_playing_buttons()
 
         # Формируем вторую строку статуса (только сообщения, без трека)
         second_line_parts = []
@@ -1477,31 +1699,32 @@ class SchoolBell(QMainWindow):
         self.statusLabel.setTextFormat(Qt.RichText)
         self.statusLabel.setText(status)
         
-        # === ОБНОВЛЕНИЕ ЗАГОЛОВКА ОКНА И ОБРАТНОГО ОТСЧЁТА ===
+        # === ОБНОВЛЕНИЕ ОБРАТНОГО ОТСЧЁТА (в нижней строке) ===
         base_title = self.tr("app_title")
+        tray_title = base_title
         if cur and seconds_left is not None:
             mins = seconds_left // 60
             secs = seconds_left % 60
             bell_label = "до звонка" if self.current_locale == "ru" else "to bell"
             countdown_text = f"{mins}:{secs:02d} {bell_label}"
-            window_title = f"{base_title} — {countdown_text}"
+            tray_title = f"{base_title} — {countdown_text}"
         elif next_seconds is not None and next_seconds > 0:
             mins = next_seconds // 60
             secs = next_seconds % 60
             next_label = "до урока" if self.current_locale == "ru" else "to lesson"
             countdown_text = f"{mins}:{secs:02d} {next_label}"
-            window_title = f"{base_title} — {countdown_text}"
+            tray_title = f"{base_title} — {countdown_text}"
         else:
             countdown_text = self.tr("countdown_none", "Звонков нет")
-            window_title = base_title
 
-        self.setWindowTitle(window_title)
+        # В рамке окна оставляем только название приложения.
+        self.setWindowTitle(base_title)
         if hasattr(self, "countdown_label"):
             self.countdown_label.setText(countdown_text)
 
         # Обновляем tooltip трея с countdown и ближайшими звонками
         if self.tray_icon:
-            tray_lines = [window_title]
+            tray_lines = [tray_title]
             # Добавляем ближайшие звонки из расписания текущего дня
             if self.current_day:
                 idx = WEEK_DAYS_RU.index(self.current_day)
@@ -1513,7 +1736,7 @@ class SchoolBell(QMainWindow):
                     try:
                         start_t = self._parse_time(lesson.get("start", ""))
                         end_t = self._parse_time(lesson.get("end", ""))
-                        num = lesson.get("num", "?")
+                        num = self._get_lesson_number(lesson, lessons)
                         if start_t > now_time:
                             label = "▶"
                             upcoming.append(f"  {label} Урок {num}: {lesson['start']}" if self.current_locale == "ru"
@@ -1531,6 +1754,26 @@ class SchoolBell(QMainWindow):
             self.tray_icon.setToolTip("\n".join(tray_lines))
         
         self.highlight_table(now, is_break=is_break)
+
+    def _get_lesson_number(self, lesson, lessons=None):
+        """Возвращает номер урока, подставляя номер по порядку, если он не задан."""
+        number = lesson.get("num")
+        if number is not None and number != "":
+            return number
+        if lessons is None and self.current_day:
+            try:
+                day_index = WEEK_DAYS_RU.index(self.current_day)
+                lessons = self.schedule_variants.get(WEEK_DAYS[day_index], {}).get(
+                    self.current_variant, []
+                )
+            except (ValueError, KeyError):
+                lessons = []
+        if lessons:
+            try:
+                return lessons.index(lesson) + 1
+            except ValueError:
+                pass
+        return "?"
 
     def get_current_lesson(self, now):
         """Возвращает текущий урок и информацию о следующем звонке
@@ -1851,9 +2094,10 @@ class SchoolBell(QMainWindow):
                 end = self._lesson_datetime(lesson, "end", now.date())
 
                 if self.bells_enabled:
+                    lesson_num = self._get_lesson_number(lesson, lessons)
                     bell_events = (
-                        ("start", start, f"Start bell: lesson {lesson.get('num')}"),
-                        ("end", end, f"End bell: lesson {lesson.get('num')}"),
+                        ("start", start, f"Start bell: lesson {lesson_num}"),
+                        ("end", end, f"End bell: lesson {lesson_num}"),
                     )
                     for bell_type, bell_time, log_message in bell_events:
                         if not self._is_time_to_play(now, bell_time):
@@ -1883,7 +2127,7 @@ class SchoolBell(QMainWindow):
                 continue
 
     def load_schedule(self):
-        fname, _ = QFileDialog.getOpenFileName(self, "Загрузить расписание", "", "YAML (*.yml *.yaml)")
+        fname, _ = QFileDialog.getOpenFileName(self, self.tr("load_schedule_title", "Загрузить расписание"), "", "YAML (*.yml *.yaml)")
         if fname:
             try:
                 import yaml
@@ -1896,7 +2140,7 @@ class SchoolBell(QMainWindow):
                 QMessageBox.critical(self, self.tr("error_title", "Ошибка"), str(e))
 
     def save_schedule(self):
-        fname, _ = QFileDialog.getSaveFileName(self, "Сохранить расписание", str(SCHEDULE_PATH), "YAML (*.yml *.yaml)")
+        fname, _ = QFileDialog.getSaveFileName(self, self.tr("save_schedule_title", "Сохранить расписание"), str(SCHEDULE_PATH), "YAML (*.yml *.yaml)")
         if fname:
             try:
                 import yaml
@@ -2046,8 +2290,14 @@ class SchoolBell(QMainWindow):
             self.menuTheme.setTitle(texts.get("menu_theme", "Тема"))
             self.actionThemeLight.setText(texts.get("action_theme_light", "Светлая"))
             self.actionThemeDark.setText(texts.get("action_theme_dark", "Тёмная"))
+        if hasattr(self, "actionAutostart"):
+            self.actionAutostart.setText(
+                texts.get("action_autostart", "Автозапуск при входе в систему")
+            )
 
         self.menuHelp.setTitle(texts["menu_help"])
+        if hasattr(self, "actionHelp"):
+            self.actionHelp.setText(texts["action_help"])
         self.actionAbout.setText(texts["action_about"])
         self.actionToday.setText(texts["action_today"])
 
@@ -2162,6 +2412,7 @@ class SchoolBell(QMainWindow):
                 "missing_bell_sound",
                 "Мелодия звонка не выбрана. Выберите звук в настройках.",
             )
+        self._update_playing_buttons()
 
     def manual_music(self):
         if self.sound_player.is_playing("announcement"):
@@ -2204,6 +2455,7 @@ class SchoolBell(QMainWindow):
                 self._music_auto_started = False
                 self.statusLabel.setText(f"🎵 {self.tr('btn_music').replace('🎵', '').strip()}!")
                 self.logger.log_event("music", "Manual music playback")
+                self._update_playing_buttons()
             else:
                 self._set_main_window_message(
                     "missing_music_tracks",
@@ -2231,6 +2483,7 @@ class SchoolBell(QMainWindow):
             self._clear_main_window_message()
             self.statusLabel.setText(f"🎼 {self.tr('btn_anthem').replace('🎼', '').strip()}!")
             self.logger.log_event("anthem", f"Manual anthem: {anthem_path.name}")
+        self._update_playing_buttons()
 
     def check_anthem(self, now):
         """Проверяет, нужно ли автоматически запустить гимн."""
@@ -2275,7 +2528,7 @@ class SchoolBell(QMainWindow):
                     anthem_time,
                     anthem_path,
                     self.config.get_volume("anthem"),
-                    status_text="🎼 Гимн!",
+                    status_text=f"🎼 {self.tr('btn_anthem').replace('🎼', '').strip()}!",
                     log_message=f"Anthem played: {anthem_path.name}",
                 )
         except Exception as e:
@@ -2336,6 +2589,7 @@ class SchoolBell(QMainWindow):
                 f"📢 {self.tr('btn_announcement').replace('📢', '').strip()}!"
             )
             self.logger.log_event("announcement", f"Manual announcement: {announcement_path.name}")
+        self._update_playing_buttons()
 
     def check_announcement(self, now):
         """Проверяет, нужно ли автоматически запустить объявления (одноразовые и повторяющиеся)."""
@@ -2399,7 +2653,7 @@ class SchoolBell(QMainWindow):
                     announcement_time,
                     announcement_path,
                     self.config.get_volume("announcement"),
-                    status_text="📢 Объявление!",
+                    status_text=f"📢 {self.tr('btn_announcement').replace('📢', '').strip()}!",
                     log_message=f"Announcement played: {announcement_path.name}",
                 ):
                     # Для одноразовых объявлений помечаем как сыгранное
@@ -2422,12 +2676,14 @@ class SchoolBell(QMainWindow):
         """Вызывается когда музыка закончилась - очищает статус трека."""
         self.current_playing_track = None
         self._music_auto_started = False
+        self._update_playing_buttons()
 
     def manual_stop(self):
         """Остановка воспроизведения звонка, музыки, гимна и объявления"""
         self.sound_player.stop_all()
         self.current_playing_track = None
         self._music_auto_started = False
+        self._update_playing_buttons()
         self.statusLabel.setText(f"🛑 {self.tr('btn_stop').replace('🛑', '').strip()}!")
         self.logger.log_event("stop", "Playback stopped by user")
 
@@ -2570,6 +2826,14 @@ class SchoolBell(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
+    app.setApplicationName(APP_ID)
+    app.setOrganizationName("otetswoo")
+    app.setApplicationVersion(APP_VERSION)
+    if hasattr(app, "setDesktopFileName"):
+        app.setDesktopFileName(APP_ID)
+    app_icon = load_app_icon()
+    if not app_icon.isNull():
+        app.setWindowIcon(app_icon)
     win = SchoolBell()
     win.show()
     sys.exit(app.exec())

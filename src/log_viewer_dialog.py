@@ -40,10 +40,12 @@ class LogViewerDialog(QDialog):
         today = datetime.date.today()
         for i in range(7):
             day = today - datetime.timedelta(days=i)
-            label = "Сегодня" if i == 0 else (
-                "Вчера" if i == 1 else
-                day.strftime("%d.%m.%Y")
-            )
+            if i == 0:
+                label = parent.tr("log_today", "Сегодня")
+            elif i == 1:
+                label = parent.tr("log_yesterday", "Вчера")
+            else:
+                label = day.strftime("%d.%m.%Y")
             self.day_selector.addItem(label, day)
         self.day_selector.currentIndexChanged.connect(
             self.load_selected_day)
@@ -104,7 +106,7 @@ class LogViewerDialog(QDialog):
             empty_text = (
                 parent.tr("no_events", "Нет событий для отображения")
                 if parent is not None
-                else "Нет событий для отображения"
+                else "No events to display"
             )
             self.log_text.appendPlainText(empty_text)
             return

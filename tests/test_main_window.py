@@ -12,14 +12,20 @@ from unittest import mock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import yaml
-from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtCore import QDate, QPoint, QRect, Qt
 from PySide6.QtGui import QKeySequence
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QCalendarWidget
 
 import school_bell
 import src.config_manager as config_manager_module
 import src.event_logger as event_logger_module
+import src.music_settings_dialog as music_settings_dialog_module
+import src.autostart as autostart_module
 from src.config import WEEK_DAYS_RU, WEEK_DAYS_SHORT, WEEK_DAYS_SHORT_EN
+from src.music_settings_dialog import MusicSettingsDialog
+from src.holiday_settings_dialog import HolidaySettingsDialog, HolidayDateInput
+from src.help_dialog import HelpDialog
+from src.gui.localization import LOCALIZATION
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -381,11 +387,75 @@ class MainWindowRedesignTests(unittest.TestCase):
             self.assertIsNone(win.current_playing_track)
             self.assertIn("Стоп", win.statusLabel.text())
 
+    def test_manual_buttons_highlight_only_while_playing(self):
+        win = self.win
+        win.update_ui()
+        all_buttons = (
+            win.bell_btn,
+            win.music_btn,
+            win.anthem_btn,
+            win.announcement_btn,
+        )
+        for button in all_buttons:
+            self.assertEqual(button.property("playing"), "false")
+        self.assertIn(
+            'QPushButton#bellButton[playing="true"]',
+            win.centralWidget().styleSheet(),
+        )
+
+        mapping = (
+            ("start", win.bell_btn),
+            ("end", win.bell_btn),
+            ("music", win.music_btn),
+            ("anthem", win.anthem_btn),
+            ("announcement", win.announcement_btn),
+        )
+        for sound_type, expected_button in mapping:
+            win.sound_player.current_type = sound_type
+            win.update_ui()
+            self.assertEqual(expected_button.property("playing"), "true")
+            for button in all_buttons:
+                if button is not expected_button:
+                    self.assertEqual(button.property("playing"), "false")
+
+        sound_path = self.root / "sound.wav"
+        sound_path.write_bytes(b"")
+        win._get_sound_path = lambda kind: str(sound_path)
+
+        def fake_stop_all():
+            win.sound_player.current_type = None
+
+        def fake_play(path, sound_type="auto", volume=100):
+            win.sound_player.current_type = sound_type
+            return True
+
+        with mock.patch.object(win.sound_player, "stop_all", side_effect=fake_stop_all), \
+                mock.patch.object(win.sound_player, "play", side_effect=fake_play):
+            win.sound_player.current_type = None
+            win.bell_btn.click()
+            self.assertEqual(win.bell_btn.property("playing"), "true")
+            self.assertEqual(win.music_btn.property("playing"), "false")
+
+            win.stop_btn.click()
+            for button in all_buttons:
+                self.assertEqual(button.property("playing"), "false")
+
     def test_countdown_uses_existing_update_mechanism_and_localization(self):
         win = self.win
         win.update_ui()
         self.assertTrue(win.countdown_label.text())
-        self.assertTrue(win.countdown_label.text() in win.windowTitle())
+        self.assertEqual(win.windowTitle(), win.tr("app_title"))
+        self.assertNotIn("до звонка", win.windowTitle())
+        self.assertNotIn("до урока", win.windowTitle())
+        self.assertIs(win.countdown_label.parentWidget(), win.status_bar)
+
+        win.resize(640, 600)
+        self.app.processEvents()
+        countdown_rect = self._rect_in_window(win.countdown_label)
+        self.assertGreaterEqual(countdown_rect.left(), 640 // 2)
+        self.assertGreaterEqual(countdown_rect.top(), 600 // 2)
+        self.assertLessEqual(countdown_rect.right(), 640)
+        self.assertTrue(bool(win.statusLabel.alignment() & Qt.AlignLeft))
         self.assertEqual(win.ui_timer.interval(), 1000)
 
         win.set_locale("en")
@@ -403,6 +473,327 @@ class MainWindowRedesignTests(unittest.TestCase):
         self.assertEqual(win.schedule_card_title.text(), "Расписание звонков")
         self.assertEqual(win.playback_card_title.text(), "Ручной запуск")
         self.assertEqual(win.menuTheme.title(), "Тема")
+
+    def test_tenth_lesson_number_is_displayed_correctly(self):
+        win = self.win
+        with open(PROJECT_ROOT / "schedule.yml", encoding="utf-8") as handle:
+            data = yaml.safe_load(handle)
+        usual = data["schedules"]["usual"]
+        self.assertEqual([lesson["num"] for lesson in usual], list(range(1, 11)))
+
+        lessons = [
+            {"num": number, "start": "08:00", "end": "08:40"}
+            for number in range(1, 10)
+        ]
+        lessons.append({"num:10": None, "start": "16:30", "end": "17:10"})
+        self.assertEqual(win._get_lesson_number(lessons[-1], lessons), 10)
+
+        win.select_day("Четверг")
+        win.day_variants["Четверг"] = "usual"
+
+        class FakeDateTime(datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2026, 12, 24, 16, 45, 0)
+
+        with mock.patch.object(school_bell.datetime, "datetime", FakeDateTime):
+            win.update_ui()
+        self.assertIn("Урок 10", win.statusLabel.text())
+        self.assertNotIn("Урок None", win.statusLabel.text())
+
+    def test_adding_music_folder_preserves_previously_unchecked_tracks(self):
+        win = self.win
+        old_folder = self.root / "old_music"
+        new_folder = self.root / "new_music"
+        old_folder.mkdir()
+        new_folder.mkdir()
+        for name in ("a.mp3", "b.mp3", "c.mp3"):
+            (old_folder / name).write_bytes(b"")
+        (new_folder / "d.mp3").write_bytes(b"")
+
+        win.config.preferences["music"] = {
+            "enabled": True,
+            "folders": [str(old_folder)],
+            "folder": str(old_folder),
+            "delay_minutes": 2,
+            "selected_tracks": [
+                str(old_folder / "a.mp3"),
+                str(old_folder / "c.mp3"),
+            ],
+        }
+        dialog = MusicSettingsDialog(win, win.config)
+        self.app.processEvents()
+
+        states = {
+            Path(item.data(0, Qt.UserRole)).name: item.checkState(0)
+            for item in dialog.track_items
+        }
+        self.assertEqual(states["a.mp3"], Qt.Checked)
+        self.assertEqual(states["b.mp3"], Qt.Unchecked)
+        self.assertEqual(states["c.mp3"], Qt.Checked)
+
+        with mock.patch.object(
+            music_settings_dialog_module.QFileDialog,
+            "getExistingDirectory",
+            side_effect=[str(new_folder), ""],
+        ):
+            dialog.select_folders()
+        self.app.processEvents()
+
+        selected = {
+            Path(track).name
+            for track in win.config.preferences["music"]["selected_tracks"]
+        }
+        self.assertEqual(selected, {"a.mp3", "c.mp3", "d.mp3"})
+        states = {
+            Path(item.data(0, Qt.UserRole)).name: item.checkState(0)
+            for item in dialog.track_items
+        }
+        self.assertEqual(states["b.mp3"], Qt.Unchecked)
+        self.assertEqual(states["d.mp3"], Qt.Checked)
+
+        new_folder_item = next(
+            item for item in dialog.folder_items
+            if Path(item.data(0, Qt.UserRole)).resolve() == new_folder.resolve()
+        )
+        dialog.file_list.setCurrentItem(new_folder_item)
+        dialog._update_remove_button_state()
+        self.assertTrue(dialog.remove_folder_btn.isEnabled())
+        dialog.remove_folder_btn.click()
+        self.app.processEvents()
+        self.assertEqual(dialog.music_folders, [str(old_folder)])
+        selected = {
+            Path(track).name
+            for track in win.config.preferences["music"]["selected_tracks"]
+        }
+        self.assertEqual(selected, {"a.mp3", "c.mp3"})
+        states = {
+            Path(item.data(0, Qt.UserRole)).name: item.checkState(0)
+            for item in dialog.track_items
+        }
+        self.assertEqual(states["b.mp3"], Qt.Unchecked)
+
+        old_folder_item = next(
+            item for item in dialog.folder_items
+            if Path(item.data(0, Qt.UserRole)).resolve() == old_folder.resolve()
+        )
+        dialog.file_list.setCurrentItem(old_folder_item)
+        dialog._update_remove_button_state()
+        dialog.remove_folder_btn.click()
+        self.app.processEvents()
+        self.assertEqual(dialog.music_folders, [])
+        self.assertEqual(
+            win.config.preferences["music"]["selected_tracks"], []
+        )
+        self.assertFalse(dialog.remove_folder_btn.isEnabled())
+        dialog.close()
+
+    def test_export_import_contains_effective_settings_and_refreshes_window(self):
+        win = self.win
+        export_path = self.root / "export.yml"
+
+        win.select_day("Среда")
+        win.day_variants["Среда"] = "short"
+        win.config.set_day_variant("Среда", "short")
+        win.day_variants["Четверг"] = "usual"
+        win.config.set_day_variant("Четверг", "usual")
+        win.schedule_variants["thursday"]["usual"] = [
+            {"num": 1, "start": "08:00", "end": "08:40"}
+        ]
+        win.set_theme("dark")
+        win.volume_controls["bell"].set_value(45)
+        win.config.set_holiday_mode("on")
+        win.config.set_holiday_periods([
+            {"start": "2026-12-24", "end": "2026-12-31"},
+        ])
+
+        with mock.patch.object(
+            school_bell.QFileDialog,
+            "getSaveFileName",
+            return_value=(str(export_path), "YAML (*.yml *.yaml)"),
+        ), mock.patch.object(school_bell.QMessageBox, "information"), \
+                mock.patch.object(school_bell.QMessageBox, "critical", side_effect=AssertionError):
+            win.export_all_settings()
+
+        data = yaml.safe_load(export_path.read_text(encoding="utf-8"))
+        self.assertEqual(data["meta"]["app"], "school_bell")
+        preferences = data["preferences"]
+        for key in (
+            "sounds",
+            "volumes",
+            "bells",
+            "music",
+            "anthem",
+            "announcements_enabled",
+            "holidays",
+            "announcements",
+            "locale",
+            "variants",
+        ):
+            self.assertIn(key, preferences)
+        self.assertEqual(preferences["volumes"]["start"], 45)
+        self.assertEqual(preferences["volumes"]["end"], 45)
+        self.assertEqual(preferences["locale"], "ru")
+        self.assertEqual(preferences["variants"]["wednesday"], "short")
+        self.assertEqual(data["runtime"]["current_theme"], "dark")
+        self.assertEqual(data["runtime"]["day_variants"]["Среда"], "short")
+        self.assertEqual(
+            data["runtime"]["schedule_variants"]["thursday"]["usual"][0]["start"],
+            "08:00",
+        )
+
+        win.set_theme("light")
+        win.volume_controls["bell"].set_value(10)
+        win.config.set_holiday_mode("auto")
+        win.day_variants["Среда"] = "usual"
+        win.config.set_day_variant("Среда", "usual")
+        win.schedule_variants["thursday"]["usual"] = []
+        win.select_day("Среда")
+
+        with mock.patch.object(
+            school_bell.QFileDialog,
+            "getOpenFileName",
+            return_value=(str(export_path), "YAML (*.yml *.yaml)"),
+        ), mock.patch.object(school_bell.QMessageBox, "information"), \
+                mock.patch.object(school_bell.QMessageBox, "critical", side_effect=AssertionError):
+            win.import_all_settings()
+
+        self.assertEqual(win.current_theme, "dark")
+        self.assertEqual(win.config.get_volume("start"), 45)
+        self.assertEqual(win.volume_controls["bell"].slider.value(), 45)
+        self.assertEqual(win.day_variants["Среда"], "short")
+        self.assertEqual(win.config.get_holiday_mode(), "on")
+        self.assertEqual(win.current_day, "Среда")
+        self.assertEqual(
+            win.scheduleTable.rowCount(),
+            len(win.schedule_variants["wednesday"]["short"]),
+        )
+        win.select_day("Четверг")
+        self.assertEqual(win.scheduleTable.rowCount(), 1)
+
+    def test_autostart_toggle_creates_and_removes_desktop_file(self):
+        win = self.win
+        xdg_config = self.root / "xdg_config"
+        with mock.patch.dict(
+            os.environ, {"XDG_CONFIG_HOME": str(xdg_config), "APPIMAGE": ""}
+        ):
+            win._update_autostart_action()
+            self.assertFalse(win.actionAutostart.isChecked())
+            self.assertIn(win.actionAutostart, win.menuSettings.actions())
+            self.assertTrue(win.actionAutostart.isCheckable())
+
+            win.actionAutostart.setChecked(True)
+            self.app.processEvents()
+            autostart_path = xdg_config / "autostart" / "school-bell.desktop"
+            self.assertTrue(autostart_path.exists())
+            self.assertTrue(autostart_module.is_autostart_enabled())
+            content = autostart_path.read_text(encoding="utf-8")
+            self.assertIn("[Desktop Entry]", content)
+            self.assertIn("Exec=", content)
+            self.assertIn("Icon=school-bell", content)
+            self.assertIn("StartupWMClass=school-bell", content)
+            self.assertIn("X-GNOME-Autostart-enabled=true", content)
+            self.assertIn("school_bell.py", content)
+
+            win.actionAutostart.setChecked(False)
+            self.app.processEvents()
+            self.assertFalse(autostart_path.exists())
+            self.assertFalse(autostart_module.is_autostart_enabled())
+            self.assertFalse(win.actionAutostart.isChecked())
+
+    def test_dialog_theme_and_window_icon_follow_application_theme(self):
+        win = self.win
+        self.assertFalse(win.windowIcon().isNull())
+        win.set_theme("dark")
+        self.app.processEvents()
+        app_qss = QApplication.instance().styleSheet()
+        self.assertIn("QDialog", app_qss)
+        self.assertIn("#161a20", app_qss)
+        dialog = MusicSettingsDialog(win, win.config)
+        self.app.processEvents()
+        self.assertEqual(dialog.palette().window().color().name(), "#161a20")
+        dialog.close()
+        win.set_theme("light")
+        self.app.processEvents()
+        self.assertIn("#f3f5f8", QApplication.instance().styleSheet())
+
+    def test_help_action_opens_localized_help_dialog(self):
+        win = self.win
+        self.assertIn(win.actionHelp, win.menuHelp.actions())
+        self.assertTrue(win.actionHelp.text())
+        dlg = HelpDialog(win, win.tr, win.current_locale)
+        self.assertIn("Главное окно", dlg.browser.toPlainText())
+        self.assertIn("Логика работы", dlg.browser.toPlainText())
+        dlg.close()
+
+        win.set_locale("en")
+        self.app.processEvents()
+        self.assertEqual(win.actionHelp.text(), "User Guide")
+        self.assertEqual(win.actionAbout.text(), "About")
+        dlg_en = HelpDialog(win, win.tr, win.current_locale)
+        self.assertIn("Main window", dlg_en.browser.toPlainText())
+        self.assertIn("How it works", dlg_en.browser.toPlainText())
+        dlg_en.close()
+        win.set_locale("ru")
+        self.app.processEvents()
+
+    def test_holiday_date_picker_calendar_and_manual_entry(self):
+        win = self.win
+        win.current_locale = "ru"
+        dlg = HolidaySettingsDialog(win, win.config, win.tr, "ru")
+        start = dlg.start_edit
+        self.assertIsInstance(start, HolidayDateInput)
+        self.assertEqual(start.date_button.text(), start.date().toString("dd.MM.yyyy"))
+
+        start.day_spin.setValue(5)
+        start.month_spin.setValue(3)
+        start.year_spin.setValue(2027)
+        self.assertEqual(start.date(), QDate(2027, 3, 5))
+        self.assertEqual(start.date_button.text(), "05.03.2027")
+
+        # Некорректный день для февраля автоматически ограничивается.
+        start.month_spin.setValue(2)
+        start.day_spin.setValue(31)
+        self.assertEqual(start.date().day(), 28)
+        self.assertEqual(start.date().month(), 2)
+
+        start._show_calendar()
+        self.app.processEvents()
+        popup = start._popup
+        self.assertIsNotNone(popup)
+        calendar = popup.findChild(QCalendarWidget)
+        self.assertIsNotNone(calendar)
+        chosen = QDate(2026, 9, 1)
+        calendar.clicked.emit(chosen)
+        self.app.processEvents()
+        self.assertEqual(start.date(), chosen)
+        dlg.close()
+
+    def test_settings_dialogs_have_no_default_blue_highlight_and_ru_en_parity(self):
+        ru = LOCALIZATION["ru"]
+        en = LOCALIZATION["en"]
+        self.assertEqual(set(ru.keys()), set(en.keys()))
+        for key in (
+            "help_html", "music_info", "anthem_info", "bell_info",
+            "holidays_date_hint", "lesson_duration_label",
+            "schedule_editor_title", "templates_info", "action_help",
+            "btn_close", "day_tooltip",
+        ):
+            self.assertTrue(ru[key])
+            self.assertTrue(en[key])
+        win = self.win
+        win.set_theme("dark")
+        self.app.processEvents()
+        qss = QApplication.instance().styleSheet()
+        self.assertNotIn("QDialog QPushButton:default", qss)
+        for dialog in (
+            MusicSettingsDialog(win, win.config),
+            HolidaySettingsDialog(win, win.config, win.tr, win.current_locale),
+            HelpDialog(win, win.tr, win.current_locale),
+        ):
+            self.app.processEvents()
+            self.assertTrue(dialog.isWindow())
+            dialog.close()
 
     def test_required_sizes_in_both_themes(self):
         win = self.win

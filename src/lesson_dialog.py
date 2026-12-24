@@ -4,12 +4,16 @@
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QLabel, QFormLayout, QSpinBox, QComboBox, QMessageBox, QDialogButtonBox, QWidget, QHBoxLayout
 from PySide6.QtCore import Qt
 from src.config import BREAK_DURATIONS
+from src.gui.localization import LOCALIZATION
 
 
 class LessonDialog(QDialog):
-    def __init__(self, parent, lesson=None):
+    def __init__(self, parent, lesson=None, locale=None):
         super().__init__(parent)
-        self.setWindowTitle("Урок")
+        self.current_locale = locale or getattr(parent, "current_locale", None) or "ru"
+        if self.current_locale not in ("ru", "en"):
+            self.current_locale = "ru"
+        self.setWindowTitle(self.l10n("lesson_dialog_title", "Урок"))
         self.resize(350, 200)
         
         layout = QVBoxLayout()
@@ -21,7 +25,7 @@ class LessonDialog(QDialog):
         self.num_spin = QSpinBox()
         self.num_spin.setMinimum(1)
         self.num_spin.setMaximum(99)
-        form.addRow("Номер урока:", self.num_spin)
+        form.addRow(self.l10n("lesson_num_label", "Номер урока:"), self.num_spin)
         
         time_widget = QWidget()
         time_layout = QHBoxLayout(time_widget)
@@ -34,24 +38,25 @@ class LessonDialog(QDialog):
         time_layout.addWidget(QLabel(":"))
         time_layout.addWidget(self.start_minute)
         time_layout.addStretch()
-        form.addRow("Время начала:", time_widget)
+        form.addRow(self.l10n("lesson_start_label", "Время начала:"), time_widget)
         
         self.duration_spin = QSpinBox()
         self.duration_spin.setMinimum(20)
         self.duration_spin.setMaximum(120)
         self.duration_spin.setValue(40)
-        self.duration_spin.setSuffix(" мин")
-        form.addRow("Длительность урока:", self.duration_spin)
+        self.duration_spin.setSuffix(self.l10n("lesson_min_suffix", " мин"))
+        form.addRow(self.l10n("lesson_duration_label", "Длительность урока:"), self.duration_spin)
         
         self.break_combo = QComboBox()
         for b in BREAK_DURATIONS:
-            self.break_combo.addItem(f"{b} мин", b)
+            text = self.l10n("lesson_break_item", "{0} мин").format(b)
+            self.break_combo.addItem(text, b)
         self.break_combo.setCurrentIndex(1)
-        form.addRow("Перемена после урока:", self.break_combo)
+        form.addRow(self.l10n("lesson_break_after_label", "Перемена после урока:"), self.break_combo)
         
         self.end_label = QLabel("--:--")
-        self.end_label.setStyleSheet("font-weight: bold; color: #2196f3;")
-        form.addRow("Окончание урока:", self.end_label)
+        self.end_label.setObjectName("dialogAccentLabel")
+        form.addRow(self.l10n("lesson_end_label", "Окончание урока:"), self.end_label)
         
         self.start_hour.valueChanged.connect(self.update_end_time)
         self.start_minute.valueChanged.connect(self.update_end_time)
@@ -59,7 +64,7 @@ class LessonDialog(QDialog):
         
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.button(QDialogButtonBox.Ok).setText("OK")
-        bb.button(QDialogButtonBox.Cancel).setText("Отмена")
+        bb.button(QDialogButtonBox.Cancel).setText(self.l10n("btn_cancel", "Отмена"))
         bb.accepted.connect(self.validate_and_accept)
         bb.rejected.connect(self.reject)
         layout.addWidget(bb)
@@ -83,7 +88,12 @@ class LessonDialog(QDialog):
                     pass
         
         self.update_end_time()
-    
+
+    def l10n(self, key, default=None):
+        return LOCALIZATION.get(self.current_locale, {}).get(
+            key, default if default is not None else key
+        )
+
     def _start_text(self):
         return f"{self.start_hour.value():02d}:{self.start_minute.value():02d}"
 

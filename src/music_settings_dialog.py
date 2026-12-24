@@ -10,12 +10,18 @@ from PySide6.QtWidgets import (
 )
 
 from src.config_manager import ConfigManager
+from src.gui.localization import LOCALIZATION
 
 
 class MusicSettingsDialog(QDialog):
     def __init__(self, parent, config_manager: ConfigManager):
         super().__init__(parent)
-        self.setWindowTitle("🎵 Музыка на переменах")
+        self.current_locale = getattr(parent, "current_locale", None) or (
+            config_manager.get_locale() if hasattr(config_manager, "get_locale") else "ru"
+        )
+        if self.current_locale not in ("ru", "en"):
+            self.current_locale = "ru"
+        self.setWindowTitle(self.l10n("music_dialog_title", "🎵 Музыка на переменах"))
         self.resize(620, 500)
         self.config = config_manager
 
@@ -25,49 +31,53 @@ class MusicSettingsDialog(QDialog):
 
         layout = QVBoxLayout(self)
 
-        info = QLabel(
-            "Выберите одну или несколько папок с музыкой для воспроизведения на переменах.\n"
-            "Через 2 минуты после звонка на перемену будет играть случайный трек.\n"
-            "Можно исключить композиции из воспроизведения, сняв галочку."
-        )
+        info = QLabel(self.l10n("music_info"))
         info.setWordWrap(True)
         layout.addWidget(info)
 
         # Поле задержки музыки
         delay_layout = QHBoxLayout()
-        delay_label = QLabel("Задержка музыки после звонка:")
+        delay_label = QLabel(self.l10n("music_delay_label", "Задержка музыки после звонка:"))
         delay_layout.addWidget(delay_label)
         self.delay_spinbox = QSpinBox()
         self.delay_spinbox.setRange(0, 10)
-        self.delay_spinbox.setSuffix(" мин")
+        self.delay_spinbox.setSuffix(self.l10n("music_min_suffix", " мин"))
         self.delay_spinbox.setValue(2)
         delay_layout.addWidget(self.delay_spinbox)
         delay_layout.addStretch()
         layout.addLayout(delay_layout)
 
-        self.folder_label = QLabel("Папки: не выбраны")
-        self.folder_label.setStyleSheet("font-weight: bold; padding: 6px;")
+        self.folder_label = QLabel(self.l10n("music_folders_none", "Папки: не выбраны"))
+        self.folder_label.setObjectName("dialogSectionTitle")
         layout.addWidget(self.folder_label)
 
         self.file_list = QTreeWidget()
         self.file_list.setHeaderHidden(True)
+        self.file_list.setSelectionMode(QTreeWidget.SingleSelection)
         self.file_list.itemChanged.connect(self.on_item_changed)
+        self.file_list.itemSelectionChanged.connect(self._update_remove_button_state)
         layout.addWidget(self.file_list)
 
         controls = QHBoxLayout()
-        self.select_btn = QPushButton("📁 Выбрать папки")
+        self.select_btn = QPushButton(self.l10n("music_btn_select_folders", "📁 Выбрать папки"))
         self.select_btn.clicked.connect(self.select_folders)
         controls.addWidget(self.select_btn)
 
-        self.select_all_btn = QPushButton("✅ Выбрать все")
+        self.remove_folder_btn = QPushButton(self.l10n("music_btn_remove_folder", "🗑 Удалить папку"))
+        self.remove_folder_btn.setObjectName("removeFolderButton")
+        self.remove_folder_btn.setEnabled(False)
+        self.remove_folder_btn.clicked.connect(self.remove_selected_folder)
+        controls.addWidget(self.remove_folder_btn)
+
+        self.select_all_btn = QPushButton(self.l10n("music_btn_select_all", "✅ Выбрать все"))
         self.select_all_btn.clicked.connect(self.select_all_tracks)
         controls.addWidget(self.select_all_btn)
 
-        self.unselect_all_btn = QPushButton("⬜ Снять все")
+        self.unselect_all_btn = QPushButton(self.l10n("music_btn_unselect_all", "⬜ Снять все"))
         self.unselect_all_btn.clicked.connect(self.unselect_all_tracks)
         controls.addWidget(self.unselect_all_btn)
 
-        self.clear_btn = QPushButton("❌ Очистить")
+        self.clear_btn = QPushButton(self.l10n("music_btn_clear", "❌ Очистить"))
         self.clear_btn.clicked.connect(self.clear_folders)
         controls.addWidget(self.clear_btn)
 
@@ -78,6 +88,11 @@ class MusicSettingsDialog(QDialog):
         layout.addLayout(controls)
 
         self.load_current_settings()
+
+    def l10n(self, key, default=None):
+        return LOCALIZATION.get(self.current_locale, {}).get(
+            key, default if default is not None else key
+        )
 
     def _audio_files(self):
         extensions = {".mp3", ".wav", ".ogg", ".flac", ".m4a", ".wma"}
@@ -109,11 +124,15 @@ class MusicSettingsDialog(QDialog):
 
     def _update_folder_label(self):
         if not self.music_folders:
-            self.folder_label.setText("Папки: не выбраны")
+            self.folder_label.setText(self.l10n("music_folders_none", "Папки: не выбраны"))
         elif len(self.music_folders) == 1:
-            self.folder_label.setText(f"Папка: {self.music_folders[0]}")
+            self.folder_label.setText(
+                self.l10n("music_folder_one", "Папка: {0}").format(self.music_folders[0])
+            )
         else:
-            self.folder_label.setText(f"Папок выбрано: {len(self.music_folders)}")
+            self.folder_label.setText(
+                self.l10n("music_folders_many", "Папок выбрано: {0}").format(len(self.music_folders))
+            )
 
     def update_file_list(self, selected_tracks=None):
         self._updating_checks = True
@@ -127,7 +146,7 @@ class MusicSettingsDialog(QDialog):
         files = self._audio_files()
 
         if not files:
-            item = QTreeWidgetItem(["📭 В выбранных папках нет аудиофайлов"])
+            item = QTreeWidgetItem([self.l10n("music_no_files", "📭 В выбранных папках нет аудиофайлов")])
             item.setForeground(0, Qt.gray)
             self.file_list.addTopLevelItem(item)
             self._updating_checks = False
@@ -173,6 +192,7 @@ class MusicSettingsDialog(QDialog):
 
         self.file_list.expandAll()
         self._updating_checks = False
+        self._update_remove_button_state()
 
     def _save_music_state(self):
         selected_tracks = [
@@ -188,16 +208,75 @@ class MusicSettingsDialog(QDialog):
         self.config.preferences["music"] = music
 
     def select_folders(self):
-        folder = QFileDialog.getExistingDirectory(self, "Выберите папку с музыкой")
+        # Запоминаем текущее состояние до добавления папок: ранее снятые
+        # галочки у существующих треков не должны сбрасываться.
+        known_tracks = {
+            str(Path(item.data(0, Qt.UserRole)).resolve())
+            for item in self.track_items
+            if item.data(0, Qt.UserRole)
+        }
+        checked_tracks = {
+            str(Path(item.data(0, Qt.UserRole)).resolve())
+            for item in self.track_items
+            if item.data(0, Qt.UserRole) and item.checkState(0) == Qt.Checked
+        }
+
+        folder = QFileDialog.getExistingDirectory(self, self.l10n("music_select_folder_title", "Выберите папку с музыкой"))
+        added = False
         while folder:
             if folder not in self.music_folders:
                 self.music_folders.append(folder)
+                added = True
             folder = QFileDialog.getExistingDirectory(
                 self,
-                "Выберите следующую папку с музыкой (Отмена — завершить выбор)",
+                self.l10n(
+                    "music_select_next_folder_title",
+                    "Выберите следующую папку с музыкой (Отмена — завершить выбор)",
+                ),
             )
+        if not added:
+            return
+
+        # Новые треки из добавленных папок включаем по умолчанию,
+        # а состояние галочек у уже известных треков сохраняем.
+        current_tracks = {
+            str(Path(f).resolve()) for f in self._audio_files()
+        }
+        new_tracks = current_tracks - known_tracks
+        selected_tracks = sorted(checked_tracks | new_tracks)
         self._update_folder_label()
-        self.update_file_list()
+        self.update_file_list(selected_tracks)
+        self._save_music_state()
+
+    def _selected_folder_path(self):
+        item = self.file_list.currentItem()
+        if item is None:
+            return None
+        while item.parent() is not None:
+            item = item.parent()
+        folder_path = item.data(0, Qt.UserRole)
+        if folder_path and folder_path in self.music_folders:
+            return folder_path
+        return None
+
+    def _update_remove_button_state(self):
+        if hasattr(self, "remove_folder_btn"):
+            self.remove_folder_btn.setEnabled(self._selected_folder_path() is not None)
+
+    def remove_selected_folder(self):
+        folder_path = self._selected_folder_path()
+        if not folder_path:
+            return
+        checked_tracks = {
+            str(Path(item.data(0, Qt.UserRole)).resolve())
+            for item in self.track_items
+            if item.data(0, Qt.UserRole) and item.checkState(0) == Qt.Checked
+        }
+        self.music_folders = [
+            folder for folder in self.music_folders if folder != folder_path
+        ]
+        self._update_folder_label()
+        self.update_file_list(sorted(checked_tracks))
         self._save_music_state()
 
     def select_all_tracks(self):
@@ -222,9 +301,10 @@ class MusicSettingsDialog(QDialog):
         self.config.preferences["music"] = music
         self._update_folder_label()
         self.file_list.clear()
-        item = QTreeWidgetItem(["✅ Музыка отключена"])
+        item = QTreeWidgetItem([self.l10n("music_disabled_item", "✅ Музыка отключена")])
         item.setForeground(0, Qt.green)
         self.file_list.addTopLevelItem(item)
+        self._update_remove_button_state()
 
 
     def on_item_changed(self, item, _column):

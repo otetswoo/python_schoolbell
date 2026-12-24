@@ -35,7 +35,7 @@ mkdir -p \
     "$APPDIR/usr/share/icons/hicolor/256x256/apps"
 
 write_desktop_entry "$APPDIR/usr/share/applications/$APP_ID.desktop"
-install_square_icon "$APPDIR/usr/share/icons/hicolor/256x256/apps/$APP_ID.png"
+install_icon_sizes "$APPDIR/usr/share/icons/hicolor"
 
 # appimagetool expects the desktop file and icon at the AppDir root as well.
 cp "$APPDIR/usr/share/applications/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"

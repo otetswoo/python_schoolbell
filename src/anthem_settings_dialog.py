@@ -8,31 +8,35 @@ from PySide6.QtWidgets import (
 from src.config_manager import ConfigManager
 from src.config import WEEK_DAYS_RU, WEEK_DAYS
 from src.volume_control import VolumeControl
+from src.gui.localization import LOCALIZATION
 
 
 class AnthemSettingsDialog(QDialog):
     def __init__(self, parent, config_manager: ConfigManager):
         super().__init__(parent)
-        self.setWindowTitle("🎼 Гимн")
+        self.current_locale = getattr(parent, "current_locale", None) or (
+            config_manager.get_locale() if hasattr(config_manager, "get_locale") else "ru"
+        )
+        if self.current_locale not in ("ru", "en"):
+            self.current_locale = "ru"
+        self.setWindowTitle(self.l10n("anthem_dialog_title", "🎼 Гимн"))
         self.resize(500, 350)
         self.config = config_manager
         
         layout = QVBoxLayout()
         self.setLayout(layout)
         
-        info = QLabel("Настройка воспроизведения Гимна.\n"
-                     "Выберите файл, день недели и время для автоматического воспроизведения.\n"
-                     "Гимн будет звучать в указанное время каждый выбранный день.")
+        info = QLabel(self.l10n("anthem_info"))
         info.setWordWrap(True)
         layout.addWidget(info)
         
         # Выбор файла
         file_layout = QHBoxLayout()
-        self.file_label = QLabel("Файл: не выбран")
-        self.file_label.setStyleSheet("font-weight: bold; padding: 10px;")
+        self.file_label = QLabel(self.l10n("anthem_file_not_selected", "Файл: не выбран"))
+        self.file_label.setObjectName("dialogPathLabel")
         file_layout.addWidget(self.file_label)
         
-        self.select_file_btn = QPushButton("📁 Выбрать файл")
+        self.select_file_btn = QPushButton(self.l10n("anthem_btn_select_file", "📁 Выбрать файл"))
         self.select_file_btn.clicked.connect(self.select_file)
         file_layout.addWidget(self.select_file_btn)
         
@@ -40,19 +44,21 @@ class AnthemSettingsDialog(QDialog):
         
         # Выбор дня недели
         day_layout = QHBoxLayout()
-        day_label = QLabel("День недели:")
+        day_label = QLabel(self.l10n("anthem_day_label", "День недели:"))
         day_layout.addWidget(day_label)
         
         self.day_combo = QComboBox()
-        for i, day_ru in enumerate(WEEK_DAYS_RU):
-            self.day_combo.addItem(day_ru, WEEK_DAYS[i])
+        day_names_en = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        day_names = WEEK_DAYS_RU if self.current_locale == "ru" else day_names_en
+        for i, day_name in enumerate(day_names):
+            self.day_combo.addItem(day_name, WEEK_DAYS[i])
         day_layout.addWidget(self.day_combo)
         day_layout.addStretch()
         layout.addLayout(day_layout)
         
         # Выбор времени
         time_layout = QHBoxLayout()
-        time_label = QLabel("Время:")
+        time_label = QLabel(self.l10n("anthem_time_label", "Время:"))
         time_layout.addWidget(time_label)
         
         self.hour_spin = QSpinBox()
@@ -67,7 +73,7 @@ class AnthemSettingsDialog(QDialog):
         time_layout.addStretch()
         layout.addLayout(time_layout)
 
-        self.volume_control = VolumeControl("Громкость гимна:", self.config.get_volume("anthem"), self)
+        self.volume_control = VolumeControl(self.l10n("anthem_volume_label", "Громкость гимна:"), self.config.get_volume("anthem"), self)
         self.volume_control.value_changed.connect(lambda v: self.config.set_volume("anthem", v))
         layout.addWidget(self.volume_control)
         
@@ -75,7 +81,7 @@ class AnthemSettingsDialog(QDialog):
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
         
-        self.clear_btn = QPushButton("❌ Очистить")
+        self.clear_btn = QPushButton(self.l10n("anthem_btn_clear", "❌ Очистить"))
         self.clear_btn.clicked.connect(self.clear_settings)
         btn_layout.addWidget(self.clear_btn)
         
@@ -87,12 +93,17 @@ class AnthemSettingsDialog(QDialog):
         
         self.load_current_settings()
     
+    def l10n(self, key, default=None):
+        return LOCALIZATION.get(self.current_locale, {}).get(
+            key, default if default is not None else key
+        )
+
     def load_current_settings(self):
         anthem = self.config.get_anthem_settings()
         
         file_path = anthem.get("file", "")
         if file_path:
-            self.file_label.setText(f"Файл: {file_path}")
+            self.file_label.setText(self.l10n("anthem_file_prefix", "Файл: {0}").format(file_path))
         
         day = anthem.get("day", "monday")
         for i in range(self.day_combo.count()):
@@ -109,14 +120,19 @@ class AnthemSettingsDialog(QDialog):
             pass
     
     def select_file(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Выберите файл гимна", "", "Audio (*.wav *.mp3)")
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            self.l10n("anthem_select_file_title", "Выберите файл гимна"),
+            "",
+            "Audio (*.wav *.mp3)",
+        )
         if path:
             self.config.set_anthem_file(path)
-            self.file_label.setText(f"Файл: {path}")
+            self.file_label.setText(self.l10n("anthem_file_prefix", "Файл: {0}").format(path))
     
     def clear_settings(self):
         self.config.set_anthem_file("")
-        self.file_label.setText("Файл: не выбран")
+        self.file_label.setText(self.l10n("anthem_file_not_selected", "Файл: не выбран"))
     
     def accept(self):
         # Сохраняем настройки

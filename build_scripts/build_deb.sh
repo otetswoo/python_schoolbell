@@ -27,7 +27,7 @@ echo "[1/4] Copying application resources..."
 copy_app_files "$APP_DIR"
 write_launcher "$PKG_ROOT/usr/bin/$APP_ID" "/usr/share/$APP_ID"
 write_desktop_entry "$PKG_ROOT/usr/share/applications/$APP_ID.desktop"
-install_square_icon "$PKG_ROOT/usr/share/icons/hicolor/256x256/apps/$APP_ID.png"
+install_icon_sizes "$PKG_ROOT/usr/share/icons/hicolor"
 cp "$PROJECT_ROOT/README.md" "$PKG_ROOT/usr/share/doc/$APP_ID/README.md"
 
 echo "[2/4] Creating maintainer scripts..."
@@ -35,11 +35,18 @@ cat > "$DEBIAN_DIR/postinst" <<'EOF'
 #!/bin/sh
 set -e
 
-if [ -x /usr/bin/update-desktop-database ]; then
+if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 fi
-if [ -x /usr/bin/gtk-update-icon-cache ]; then
-    gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+rm -f /usr/share/icons/hicolor/icon-theme.cache
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
+fi
+if command -v gtk4-update-icon-cache >/dev/null 2>&1; then
+    gtk4-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
+fi
+if command -v xdg-icon-resource >/dev/null 2>&1; then
+    xdg-icon-resource forceupdate --theme hicolor >/dev/null 2>&1 || true
 fi
 
 exit 0
@@ -50,11 +57,18 @@ cat > "$DEBIAN_DIR/postrm" <<'EOF'
 set -e
 
 if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
-    if [ -x /usr/bin/update-desktop-database ]; then
+    if command -v update-desktop-database >/dev/null 2>&1; then
         update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
     fi
-    if [ -x /usr/bin/gtk-update-icon-cache ]; then
-        gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+    rm -f /usr/share/icons/hicolor/icon-theme.cache
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
+    fi
+    if command -v gtk4-update-icon-cache >/dev/null 2>&1; then
+        gtk4-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
+    fi
+    if command -v xdg-icon-resource >/dev/null 2>&1; then
+        xdg-icon-resource forceupdate --theme hicolor >/dev/null 2>&1 || true
     fi
 fi
 

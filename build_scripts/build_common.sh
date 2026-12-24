@@ -50,22 +50,37 @@ copy_app_files() {
         | tar -C "$dest" -xf -
 }
 
-install_square_icon() {
-    local dest="$1"
-    local source="$PROJECT_ROOT/src/school_bell.png"
+render_icon() {
+    local source="$1"
+    local dest="$2"
+    local size="$3"
     mkdir -p "$(dirname "$dest")"
     [ -f "$source" ] || die "Не найден исходный значок: $source"
 
-    # Необязательное приведение к квадрату 256x256, если доступен ImageMagick.
+    # Необязательное приведение к квадрату нужного размера, если доступен ImageMagick.
     if command -v magick >/dev/null 2>&1; then
-        magick "$source" -resize 256x256 -background none -gravity center \
-            -extent 256x256 "$dest"
+        magick "$source" -resize "${size}x${size}" -background none -gravity center \
+            -extent "${size}x${size}" "$dest"
     elif command -v convert >/dev/null 2>&1; then
-        convert "$source" -resize 256x256 -background none -gravity center \
-            -extent 256x256 "$dest" 2>/dev/null
+        convert "$source" -resize "${size}x${size}" -background none -gravity center \
+            -extent "${size}x${size}" "$dest" 2>/dev/null
     else
         cp "$source" "$dest"
     fi
+}
+
+install_square_icon() {
+    local dest="$1"
+    render_icon "$PROJECT_ROOT/src/school_bell.png" "$dest" 256
+}
+
+install_icon_sizes() {
+    local icons_root="$1"
+    local source="$PROJECT_ROOT/src/school_bell.png"
+    [ -f "$source" ] || die "Не найден исходный значок: $source"
+    for size in 16 24 32 48 64 128 256; do
+        render_icon "$source" "$icons_root/${size}x${size}/apps/$APP_ID.png" "$size"
+    done
 }
 
 write_desktop_entry() {
@@ -85,6 +100,7 @@ Categories=Education;
 Keywords=school;bell;schedule;automation;
 Keywords[ru]=школа;звонок;расписание;автоматизация;
 StartupWMClass=$APP_ID
+StartupNotify=true
 EOF
 }
 

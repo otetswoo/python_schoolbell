@@ -2,23 +2,20 @@
 # -*- coding: utf-8 -*-
 
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QFileDialog
+from src.gui.localization import LOCALIZATION
 
 
 class BellSettingsDialog(QDialog):
     def __init__(self, parent, sounds: dict, locale: str = "ru"):
         super().__init__(parent)
         self.sounds = sounds
-        self.locale = locale
+        self.locale = locale if locale in ("ru", "en") else "ru"
 
-        self.setWindowTitle("🔔 Настройки звонков" if locale == "ru" else "🔔 Bell settings")
+        self.setWindowTitle(self.l10n("bell_dialog_title", "🔔 Настройки звонков"))
         self.resize(620, 220)
 
         layout = QVBoxLayout(self)
-        info = QLabel(
-            "Выберите файлы для звонка на урок и звонка с урока."
-            if locale == "ru"
-            else "Choose files for start-lesson and end-lesson bells."
-        )
+        info = QLabel(self.l10n("bell_info", "Выберите файлы для звонка на урок и звонка с урока."))
         info.setWordWrap(True)
         layout.addWidget(info)
 
@@ -42,8 +39,8 @@ class BellSettingsDialog(QDialog):
         label = self.start_label if bell_type == "start" else self.end_label
         row.addWidget(label, 1)
 
-        choose_text = "📁 Выбрать" if self.locale == "ru" else "📁 Choose"
-        clear_text = "❌ Очистить" if self.locale == "ru" else "❌ Clear"
+        choose_text = self.l10n("bell_btn_choose", "📁 Выбрать")
+        clear_text = self.l10n("bell_btn_clear", "❌ Очистить")
 
         choose_btn = QPushButton(choose_text)
         choose_btn.clicked.connect(lambda: self.select_sound(bell_type))
@@ -55,20 +52,27 @@ class BellSettingsDialog(QDialog):
 
         layout.addLayout(row)
 
+    def l10n(self, key, default=None):
+        return LOCALIZATION.get(self.locale, {}).get(
+            key, default if default is not None else key
+        )
+
     def _refresh_labels(self):
         start = self.sounds.get("start", "")
         end = self.sounds.get("end", "")
-        if self.locale == "ru":
-            self.start_label.setText(f"На урок: {start or 'не выбрано'}")
-            self.end_label.setText(f"С урока: {end or 'не выбрано'}")
-        else:
-            self.start_label.setText(f"Start lesson: {start or 'not selected'}")
-            self.end_label.setText(f"End lesson: {end or 'not selected'}")
+        not_selected = self.l10n("bell_not_selected", "не выбрано")
+        self.start_label.setText(
+            self.l10n("bell_start_label", "На урок: {0}").format(start or not_selected)
+        )
+        self.end_label.setText(
+            self.l10n("bell_end_label", "С урока: {0}").format(end or not_selected)
+        )
 
     def select_sound(self, bell_type):
-        title = "Звонок на урок" if bell_type == "start" else "Звонок с урока"
-        if self.locale == "en":
-            title = "Start lesson bell" if bell_type == "start" else "End lesson bell"
+        if bell_type == "start":
+            title = self.l10n("bell_start_title", "Звонок на урок")
+        else:
+            title = self.l10n("bell_end_title", "Звонок с урока")
 
         path, _ = QFileDialog.getOpenFileName(self, title, "", "Audio (*.wav *.mp3 *.ogg *.flac *.m4a)")
         if path:

@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
 
 from src.lesson_dialog import LessonDialog
 from src.config import WEEK_DAYS
+from src.gui.localization import LOCALIZATION
 
 
 class TemplatesEditorDialog(QDialog):
@@ -16,7 +17,12 @@ class TemplatesEditorDialog(QDialog):
     
     def __init__(self, parent, schedule_variants, config):
         super().__init__(parent)
-        self.setWindowTitle("📚 Редактирование шаблонов расписания")
+        self.current_locale = getattr(parent, "current_locale", None) or (
+            config.get_locale() if hasattr(config, "get_locale") else "ru"
+        )
+        if self.current_locale not in ("ru", "en"):
+            self.current_locale = "ru"
+        self.setWindowTitle(self.l10n("templates_dialog_title", "📚 Редактирование шаблонов расписания"))
         self.resize(600, 500)
         
         self.schedule_variants = schedule_variants
@@ -26,7 +32,7 @@ class TemplatesEditorDialog(QDialog):
         layout = QVBoxLayout()
         self.setLayout(layout)
         
-        info = QLabel("Редактирование шаблонов расписания.\nИзменения применятся ко всем дням недели.")
+        info = QLabel(self.l10n("templates_info", "Редактирование шаблонов расписания.\nИзменения применятся ко всем дням недели."))
         info.setWordWrap(True)
         layout.addWidget(info)
         
@@ -35,19 +41,24 @@ class TemplatesEditorDialog(QDialog):
         layout.addWidget(self.tabs)
         
         # Создаем вкладки для обычного и сокращённого расписания
-        self.usual_widget = self.create_template_tab("usual", "Обычное расписание")
-        self.short_widget = self.create_template_tab("short", "Сокращённое расписание")
+        self.usual_widget = self.create_template_tab("usual", self.l10n("templates_usual_title", "Обычное расписание"))
+        self.short_widget = self.create_template_tab("short", self.l10n("templates_short_title", "Сокращённое расписание"))
         
-        self.tabs.addTab(self.usual_widget, "📅 Обычное")
-        self.tabs.addTab(self.short_widget, "⏱️ Сокращённое")
+        self.tabs.addTab(self.usual_widget, self.l10n("templates_tab_usual", "📅 Обычное"))
+        self.tabs.addTab(self.short_widget, self.l10n("templates_tab_short", "⏱️ Сокращённое"))
         
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.button(QDialogButtonBox.Ok).setText("OK")
-        bb.button(QDialogButtonBox.Cancel).setText("Отмена")
+        bb.button(QDialogButtonBox.Cancel).setText(self.l10n("btn_cancel", "Отмена"))
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         layout.addWidget(bb)
     
+    def l10n(self, key, default=None):
+        return LOCALIZATION.get(self.current_locale, {}).get(
+            key, default if default is not None else key
+        )
+
     def create_template_tab(self, template_type, title):
         """Создает вкладку для редактирования шаблона"""
         widget = QWidget()
@@ -70,19 +81,19 @@ class TemplatesEditorDialog(QDialog):
         
         btn_layout = QHBoxLayout()
         
-        add_btn = QPushButton("➕ Добавить урок")
+        add_btn = QPushButton(self.l10n("templates_btn_add", "➕ Добавить урок"))
         add_btn.clicked.connect(lambda checked=False, t=template_type, lw=list_widget: self.add_lesson(t, lw))
         btn_layout.addWidget(add_btn)
         
-        edit_btn = QPushButton("✏️ Изменить")
+        edit_btn = QPushButton(self.l10n("templates_btn_edit", "✏️ Изменить"))
         edit_btn.clicked.connect(lambda checked=False, t=template_type, lw=list_widget: self.edit_lesson(t, lw))
         btn_layout.addWidget(edit_btn)
         
-        del_btn = QPushButton("🗑️ Удалить")
+        del_btn = QPushButton(self.l10n("templates_btn_delete", "🗑️ Удалить"))
         del_btn.clicked.connect(lambda checked=False, t=template_type, lw=list_widget: self.delete_lesson(t, lw))
         btn_layout.addWidget(del_btn)
         
-        clear_btn = QPushButton("🧹 Очистить шаблон")
+        clear_btn = QPushButton(self.l10n("templates_btn_clear", "🧹 Очистить шаблон"))
         clear_btn.clicked.connect(lambda checked=False, t=template_type: self.clear_template(t))
         btn_layout.addWidget(clear_btn)
         
@@ -109,7 +120,7 @@ class TemplatesEditorDialog(QDialog):
             list_widget.addItem(item)
     
     def add_lesson(self, template_type, list_widget=None):
-        dlg = LessonDialog(self)
+        dlg = LessonDialog(self, locale=self.current_locale)
         if dlg.exec() == QDialog.Accepted:
             if template_type not in self.lessons_data:
                 self.lessons_data[template_type] = []
@@ -131,7 +142,7 @@ class TemplatesEditorDialog(QDialog):
         if idx >= len(lessons):
             return
         
-        dlg = LessonDialog(self, lessons[idx])
+        dlg = LessonDialog(self, lessons[idx], locale=self.current_locale)
         if dlg.exec() == QDialog.Accepted:
             lessons[idx] = dlg.get_data()
             self.renumber(template_type)
@@ -156,9 +167,20 @@ class TemplatesEditorDialog(QDialog):
         self.refresh_list(template_type, list_widget)
     
     def clear_template(self, template_type):
-        reply = QMessageBox.question(self, "Подтверждение", 
-                                    f"Вы уверены, что хотите очистить '{'Обычное' if template_type == 'usual' else 'Сокращённое'}' расписание?",
-                                    QMessageBox.Yes | QMessageBox.No)
+        template_name = (
+            self.l10n("templates_usual_title", "Обычное расписание")
+            if template_type == "usual"
+            else self.l10n("templates_short_title", "Сокращённое расписание")
+        )
+        reply = QMessageBox.question(
+            self,
+            self.l10n("templates_confirm_clear_title", "Подтверждение"),
+            self.l10n(
+                "templates_confirm_clear_text",
+                "Вы уверены, что хотите очистить шаблон «{0}»?",
+            ).format(template_name),
+            QMessageBox.Yes | QMessageBox.No,
+        )
         if reply == QMessageBox.Yes:
             self.lessons_data[template_type] = []
             self.refresh_list(template_type)

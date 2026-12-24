@@ -6,8 +6,8 @@ from PySide6.QtWidgets import (
     QDateEdit, QCheckBox, QSpinBox, QTableWidget, QTableWidgetItem,
     QHeaderView, QMessageBox, QGroupBox, QWidget, QRadioButton, QButtonGroup
 )
-from PySide6.QtCore import QDate, Qt
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QDate, QLocale, Qt
+from PySide6.QtGui import QColor, QPalette
 
 import datetime
 
@@ -15,6 +15,14 @@ from src.config_manager import ConfigManager
 from src.volume_control import VolumeControl
 from src.config import WEEK_DAYS, WEEK_DAYS_RU
 from src.gui.localization import LOCALIZATION
+
+DAY_NAMES_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+DAY_NAMES_SHORT_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+MONTH_NAMES_EN = {
+    1: "January", 2: "February", 3: "March", 4: "April",
+    5: "May", 6: "June", 7: "July", 8: "August",
+    9: "September", 10: "October", 11: "November", 12: "December",
+}
 
 
 class AnnouncementSettingsDialog(QDialog):
@@ -92,6 +100,9 @@ class AnnouncementSettingsDialog(QDialog):
         
         today = datetime.date.today()
         today_weekday = WEEK_DAYS[datetime.date.today().weekday()]
+        muted_color = self.palette().color(QPalette.PlaceholderText)
+        text_color = self.palette().color(QPalette.Text)
+        accent_color = self.palette().color(QPalette.Highlight)
         
         for row, ann in enumerate(announcements):
             # Чекбокс включения
@@ -109,24 +120,29 @@ class AnnouncementSettingsDialog(QDialog):
             # Повторяющееся
             repeat_days = ann.get("repeat_days", [])
             if repeat_days:
-                # Преобразуем дни недели в русские названия
+                # Преобразуем дни недели в короткие названия
                 day_names = []
                 for day in repeat_days:
                     if day in WEEK_DAYS:
                         idx = WEEK_DAYS.index(day)
-                        day_names.append(WEEK_DAYS_RU[idx][:2])  # Первые две буквы
+                        short_names = (
+                            [name[:2] for name in WEEK_DAYS_RU]
+                            if self.current_locale == "ru"
+                            else DAY_NAMES_SHORT_EN
+                        )
+                        day_names.append(short_names[idx])
                 repeat_text = ", ".join(day_names)
                 repeat_item = QTableWidgetItem(repeat_text)
-                tooltip_prefix = "Повторяется" if self.current_locale == "ru" else "Recurring"
+                tooltip_prefix = self.l10n("ann_tooltip_recurring", "Повторяется")
                 repeat_item.setToolTip(f"{tooltip_prefix}: {', '.join(day_names)}")
             else:
                 repeat_item = QTableWidgetItem("")
-                repeat_item.setToolTip("Одноразовое" if self.current_locale == "ru" else "One-time")
+                repeat_item.setToolTip(self.l10n("ann_tooltip_one_time", "Одноразовое"))
             self.table.setItem(row, 1, repeat_item)
 
             # Файл
             file_path = ann.get("file", "")
-            file_name = file_path.split("/")[-1] if file_path else ("(не выбран)" if self.current_locale == "ru" else "(not selected)")
+            file_name = file_path.split("/")[-1] if file_path else self.l10n("ann_not_selected", "(не выбран)")
             item_file = QTableWidgetItem(file_name)
             item_file.setToolTip(file_path)
             self.table.setItem(row, 2, item_file)
@@ -146,7 +162,10 @@ class AnnouncementSettingsDialog(QDialog):
                         }
                         display_date = f"{parsed_date.day} {month_names[parsed_date.month]} {parsed_date.year}"
                     else:
-                        display_date = parsed_date.strftime("%d %B %Y")
+                        display_date = (
+                            f"{MONTH_NAMES_EN[parsed_date.month]} "
+                            f"{parsed_date.day}, {parsed_date.year}"
+                        )
                 except (ValueError, KeyError):
                     pass  # Оставляем как есть если не удалось распарсить
             item_date = QTableWidgetItem(display_date)
@@ -163,10 +182,10 @@ class AnnouncementSettingsDialog(QDialog):
             
             if not enabled:
                 status_text = self.l10n("ann_status_disabled", "⏸ Disabled")
-                color = QColor("#888888")
+                color = muted_color
             elif played:
                 status_text = self.l10n("ann_status_played", "✅ Played")
-                color = QColor("#888888")
+                color = muted_color
             else:
                 # Проверяем, не прошла ли дата
                 try:
@@ -174,20 +193,20 @@ class AnnouncementSettingsDialog(QDialog):
                     if repeat_days:
                         # Для повторяющихся объявлений проверяем день недели
                         if today_weekday not in repeat_days:
-                            status_text = "⏳ Ожидает (не сегодня)" if self.current_locale == "ru" else "⏳ Pending (not today)"
-                            color = QColor("#888888")
+                            status_text = self.l10n("ann_status_not_today", "⏳ Ожидает (не сегодня)")
+                            color = muted_color
                         else:
-                            status_text = "🔄 Повтор" if self.current_locale == "ru" else "🔄 Recurring"
-                            color = QColor("#0066cc")
+                            status_text = self.l10n("ann_status_recurring", "🔄 Повтор")
+                            color = accent_color
                     elif ann_date and ann_date < today:
-                        status_text = "⏳ Ожидает (дата прошла)" if self.current_locale == "ru" else "⏳ Pending (date passed)"
-                        color = QColor("#888888")
+                        status_text = self.l10n("ann_status_date_passed", "⏳ Ожидает (дата прошла)")
+                        color = muted_color
                     else:
                         status_text = self.l10n("ann_status_pending", "⏳ Pending")
-                        color = QColor("#000000")
+                        color = text_color
                 except ValueError:
                     status_text = self.l10n("ann_status_pending", "⏳ Pending")
-                    color = QColor("#000000")
+                    color = text_color
             
             item_status = QTableWidgetItem(status_text)
             item_status.setForeground(color)
@@ -205,8 +224,8 @@ class AnnouncementSettingsDialog(QDialog):
                     pass
 
     def _set_row_gray(self, row):
-        """Делает строку таблицы серой."""
-        gray = QColor("#888888")
+        """Делает строку таблицы приглушённой."""
+        gray = self.palette().color(QPalette.PlaceholderText)
         for col in range(self.table.columnCount()):
             item = self.table.item(row, col)
             if item:
@@ -349,9 +368,12 @@ class AnnouncementEditDialog(QDialog):
         self.days_group.setEnabled(False)
         
         self.day_checkboxes = {}
-        for i, day_ru in enumerate(WEEK_DAYS_RU):
+        day_names = (
+            WEEK_DAYS_RU if self.current_locale == "ru" else DAY_NAMES_EN
+        )
+        for i, day_name in enumerate(day_names):
             day_key = WEEK_DAYS[i]
-            cb = QCheckBox(day_ru)
+            cb = QCheckBox(day_name)
             cb.setProperty("day_key", day_key)
             days_layout.addWidget(cb)
             self.day_checkboxes[day_key] = cb
@@ -364,8 +386,11 @@ class AnnouncementEditDialog(QDialog):
         self.date_group.setLayout(date_layout)
         
         self.date_edit = QDateEdit()
+        self.date_edit.setLocale(QLocale(self.current_locale))
         self.date_edit.setCalendarPopup(True)
-        self.date_edit.setDisplayFormat("d MMMM yyyy")  # Формат: "22 мая 2026"
+        self.date_edit.setDisplayFormat(
+            "d MMMM yyyy" if self.current_locale == "ru" else "MMMM d, yyyy"
+        )
         self.date_edit.setDate(QDate.currentDate())
         self.date_edit.setMinimumDate(QDate.currentDate())
         date_layout.addWidget(self.date_edit)
@@ -387,7 +412,7 @@ class AnnouncementEditDialog(QDialog):
         self.minute_spin.setRange(0, 59)
         self.minute_spin.setValue(now.minute)
         
-        time_layout.addWidget(QLabel("Часы:"))
+        time_layout.addWidget(QLabel(self.l10n("ann_hours_label", "Часы:")))
         time_layout.addWidget(self.hour_spin)
         time_layout.addWidget(QLabel(":"))
         time_layout.addWidget(self.minute_spin)
@@ -396,8 +421,8 @@ class AnnouncementEditDialog(QDialog):
         layout.addWidget(time_group)
         
         # Лейбл предупреждения о прошедшем времени
-        self._time_warning_label = QLabel("⚠️ Это время уже прошло")
-        self._time_warning_label.setStyleSheet("color: #e53935; font-size: 11px;")
+        self._time_warning_label = QLabel(self.l10n("ann_time_warning", "⚠️ Это время уже прошло"))
+        self._time_warning_label.setObjectName("dialogWarningLabel")
         self._time_warning_label.setVisible(False)
         layout.addWidget(self._time_warning_label)
 
@@ -452,8 +477,6 @@ class AnnouncementEditDialog(QDialog):
     
     def _validate_datetime_live(self):
         """Живая подсветка прошедшего времени."""
-        RED = "QSpinBox { border: 2px solid #e53935; background: #fff3f3; }"
-        OK = ""
         if self.one_time_radio.isChecked():
             selected = datetime.datetime(
                 self.date_edit.date().year(), self.date_edit.date().month(),
@@ -465,9 +488,12 @@ class AnnouncementEditDialog(QDialog):
             is_past = datetime.time(self.hour_spin.value(), self.minute_spin.value()) \
                       < datetime.datetime.now().time()
 
-        style = RED if is_past else OK
-        self.hour_spin.setStyleSheet(style)
-        self.minute_spin.setStyleSheet(style)
+        value = "true" if is_past else "false"
+        for spin in (self.hour_spin, self.minute_spin):
+            spin.setProperty("invalid", value)
+            spin.style().unpolish(spin)
+            spin.style().polish(spin)
+            spin.update()
         self._time_warning_label.setVisible(is_past)
 
     def on_type_changed(self):
@@ -484,7 +510,7 @@ class AnnouncementEditDialog(QDialog):
         file_path = self.entry.get("file", "")
         self._file_path = file_path
         if file_path:
-            self.file_label.setText(f"Файл: {file_path}")
+            self.file_label.setText(self.l10n("ann_file_prefix", "Файл: {0}").format(file_path))
         
         # Тип объявления
         repeat_days = self.entry.get("repeat_days", [])
@@ -526,13 +552,13 @@ class AnnouncementEditDialog(QDialog):
         """Открывает диалог выбора файла."""
         path, _ = QFileDialog.getOpenFileName(
             self,
-            "Выберите файл объявления",
+            self.l10n("ann_select_file_dialog_title", "Выберите файл объявления"),
             "",
             "Audio (*.wav *.mp3 *.ogg *.flac *.m4a *.wma)"
         )
         if path:
             self._file_path = path
-            self.file_label.setText(f"Файл: {path}")
+            self.file_label.setText(self.l10n("ann_file_prefix", "Файл: {0}").format(path))
 
     def get_data(self) -> dict:
         """Возвращает данные из диалога. Возвращает None если файл не выбран."""

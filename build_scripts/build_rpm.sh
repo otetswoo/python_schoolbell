@@ -24,6 +24,9 @@ echo "[1/3] Preparing clean source tree..."
 copy_app_files "$PKG_SRC"
 write_desktop_entry "$PKG_SRC/$APP_ID.desktop"
 install_square_icon "$PKG_SRC/$APP_ID.png"
+for size in 16 24 32 48 64 128; do
+    render_icon "$PROJECT_ROOT/src/school_bell.png" "$PKG_SRC/$APP_ID-${size}.png" "$size"
+done
 
 # The source archive intentionally contains no preferences.yml, logs, music,
 # tests or build artifacts.

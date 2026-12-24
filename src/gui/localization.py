@@ -42,6 +42,10 @@ LOCALIZATION = {
         "menu_theme": "Тема",
         "action_theme_light": "Светлая",
         "action_theme_dark": "Тёмная",
+        "action_autostart": "Автозапуск при входе в систему",
+        "autostart_error": "Не удалось изменить автозапуск: {0}",
+        "autostart_enabled": "Автозапуск включён",
+        "autostart_disabled": "Автозапуск выключен",
         "volume_bell": "Звонок",
         "volume_music": "Музыка",
         "volume_anthem": "Гимн",
@@ -187,6 +191,10 @@ LOCALIZATION = {
         "menu_theme": "Theme",
         "action_theme_light": "Light",
         "action_theme_dark": "Dark",
+        "action_autostart": "Start automatically at login",
+        "autostart_error": "Could not change autostart: {0}",
+        "autostart_enabled": "Autostart enabled",
+        "autostart_disabled": "Autostart disabled",
         "volume_bell": "Bell",
         "volume_music": "Music",
         "volume_anthem": "Anthem",
@@ -293,3 +301,339 @@ LOCALIZATION = {
         "tray_exit": "Exit",
     }
 }
+
+# Дополнения локализации для диалогов, справки и сообщений (1.2.1)
+_HELP_RU = """<h2>Школьные звонки</h2>
+<p>Программа автоматически подаёт звонки, включает музыку на переменах, гимн и объявления по расписанию.</p>
+<h3>Главное окно</h3>
+<ul>
+<li><b>Дни недели</b> — нажмите на день, чтобы переключить вариант: обычное → сокращённое → без занятий. Активный день подсвечен.</li>
+<li><b>Сегодня</b> — открыть расписание текущего дня. <b>Каникулы</b> — индикатор режима каникул и быстрый переход к графику.</li>
+<li><b>Расписание звонков</b> — время начала, конца и длительность перемены.</li>
+<li><b>Громкость</b> — включение и уровень звонков, музыки, гимна и объявлений.</li>
+<li><b>Ручной запуск</b> — кнопки «Звонок», «Музыка», «Гимн», «Объявление» и «Стоп». Кнопка подсвечивается, пока звучит соответствующий звук.</li>
+<li>Внизу слева — текущая дата, время и статус урока; справа — обратный отсчёт до звонка или урока.</li>
+</ul>
+<h3>Настройка</h3>
+<ul>
+<li><b>Настройки → Мелодии звонков</b> — выберите звуки звонка на урок и с урока.</li>
+<li><b>Музыка на переменах</b> — добавьте папки, отметьте треки, задайте задержку после звонка на перемену. Удалить папку можно кнопкой «Удалить папку».</li>
+<li><b>Гимн</b> — выберите файл, день недели и время; гимн звучит в указанный день и время.</li>
+<li><b>Объявления</b> — одноразовые по дате или повторяющиеся по дням недели; у каждого объявления можно задать громкость и включение.</li>
+<li><b>График каникул</b> — периоды включают обе граничные даты. Режим «Автоматически» определяет каникулы по дате, «Включить принудительно»/«Выключить принудительно» действует независимо от периода. На каникулах автоматические звонки, музыка, гимн и объявления отключаются; ручной запуск остаётся доступен.</li>
+</ul>
+<h3>Расписание и файлы</h3>
+<ul>
+<li><b>Файл → Загрузить/Сохранить расписание</b> — работа с YAML-файлом расписания.</li>
+<li><b>Настройки → Редактировать день</b> — изменить уроки выбранного дня.</li>
+<li><b>Редактор шаблонов</b> — задать обычное и сокращённое расписание для всех дней.</li>
+<li><b>Файл → Экспорт/Импорт всех настроек</b> — сохранить или восстановить полный набор настроек.</li>
+</ul>
+<h3>Логика работы</h3>
+<ul>
+<li>В выбранный день звонки запускаются по времени из расписания выбранного варианта: обычного, сокращённого или «без занятий».</li>
+<li>Музыка на переменах запускается после окончания урока с заданной задержкой (по умолчанию 2 минуты) и играет случайный отмеченный трек.</li>
+<li>Гимн запускается в выбранный день недели в заданное время; объявление — по дате или в выбранные дни недели в указанное время.</li>
+<li>Сработавшие автоматические события не повторяются в тот же день.</li>
+</ul>
+<h3>Интерфейс</h3>
+<ul>
+<li><b>Настройки → Тема</b> — светлая или тёмная тема.</li>
+<li><b>Настройки → Язык</b> — русский или английский.</li>
+<li><b>Настройки → Автозапуск при входе в систему</b> — включить или выключить автоматический запуск при входе в систему.</li>
+<li><b>Настройки → Журнал событий</b> — просмотр событий и ошибок.</li>
+</ul>"""
+
+_HELP_EN = """<h2>School Bell</h2>
+<p>The application automatically rings bells, plays break music, the anthem and announcements according to the schedule.</p>
+<h3>Main window</h3>
+<ul>
+<li><b>Weekdays</b> — click a day to switch the variant: usual → short → no lessons. The active day is highlighted.</li>
+<li><b>Today</b> — open the current day's schedule. <b>Holidays</b> — holiday mode indicator and quick access to the holiday schedule.</li>
+<li><b>Bell schedule</b> — lesson start, end and break duration.</li>
+<li><b>Volume</b> — enable and adjust bells, break music, anthem and announcements.</li>
+<li><b>Manual launch</b> — “Bell”, “Music”, “Anthem”, “Announcement” and “Stop” buttons. A button is highlighted while the corresponding sound is playing.</li>
+<li>Bottom left — current date, time and lesson status; bottom right — countdown to the next bell or lesson.</li>
+</ul>
+<h3>Settings</h3>
+<ul>
+<li><b>Settings → Bell melodies</b> — choose start-of-lesson and end-of-lesson bell sounds.</li>
+<li><b>Break Music</b> — add folders, select tracks and set the delay after the break bell. Use “Remove folder” to delete a folder.</li>
+<li><b>Anthem</b> — choose a file, weekday and time; the anthem plays on the selected weekday at the specified time.</li>
+<li><b>Announcements</b> — one-time by date or recurring by weekday; each announcement can have its own volume and enabled state.</li>
+<li><b>Holiday Schedule</b> — periods include both boundary dates. “Automatic” determines holidays by the current date; “Force on”/“Force off” overrides the schedule. During holidays automatic bells, music, anthem and announcements are disabled; manual launch remains available.</li>
+</ul>
+<h3>Schedule and files</h3>
+<ul>
+<li><b>File → Load/Save Schedule</b> — work with the YAML schedule file.</li>
+<li><b>Settings → Edit Day</b> — edit lessons for the selected day.</li>
+<li><b>Templates Editor</b> — set usual and short schedules for all weekdays.</li>
+<li><b>File → Export/Import all settings</b> — save or restore the complete settings set.</li>
+</ul>
+<h3>How it works</h3>
+<ul>
+<li>On the selected day, bells run according to the selected schedule variant: usual, short or no lessons.</li>
+<li>Break music starts after the lesson ends with the configured delay (2 minutes by default) and plays a random selected track.</li>
+<li>The anthem starts on the selected weekday at the specified time; an announcement starts on its date or selected weekdays at the specified time.</li>
+<li>Automatic events that have already fired are not repeated during the same day.</li>
+</ul>
+<h3>Interface</h3>
+<ul>
+<li><b>Settings → Theme</b> — light or dark theme.</li>
+<li><b>Settings → Language</b> — Russian or English.</li>
+<li><b>Settings → Start automatically at login</b> — enable or disable automatic startup at login.</li>
+<li><b>Settings → Event Log</b> — view events and errors.</li>
+</ul>"""
+
+_RU_ADD = {
+    "action_help": "Руководство пользователя",
+    "help_title": "Справка по работе с программой",
+    "help_html": _HELP_RU,
+    "btn_close": "Закрыть",
+    "holidays_date_hint": "Нажмите на дату, чтобы открыть календарь, или задайте её вручную: день, номер месяца и год.",
+    "holidays_calendar_tooltip": "Нажмите, чтобы выбрать дату в календаре",
+    "holidays_day_tooltip": "День",
+    "holidays_month_tooltip": "Номер месяца",
+    "holidays_year_tooltip": "Год",
+    "music_dialog_title": "🎵 Музыка на переменах",
+    "music_info": "Выберите одну или несколько папок с музыкой для воспроизведения на переменах.\nЧерез заданное время после звонка на перемену будет играть случайный трек.\nМожно исключить композиции из воспроизведения, сняв галочку.",
+    "music_delay_label": "Задержка музыки после звонка:",
+    "music_min_suffix": " мин",
+    "music_folders_none": "Папки: не выбраны",
+    "music_folder_one": "Папка: {0}",
+    "music_folders_many": "Папок выбрано: {0}",
+    "music_no_files": "📭 В выбранных папках нет аудиофайлов",
+    "music_btn_select_folders": "📁 Выбрать папки",
+    "music_btn_remove_folder": "🗑 Удалить папку",
+    "music_btn_select_all": "✅ Выбрать все",
+    "music_btn_unselect_all": "⬜ Снять все",
+    "music_btn_clear": "❌ Очистить",
+    "music_disabled_item": "✅ Музыка отключена",
+    "music_select_folder_title": "Выберите папку с музыкой",
+    "music_select_next_folder_title": "Выберите следующую папку с музыкой (Отмена — завершить выбор)",
+    "anthem_dialog_title": "🎼 Гимн",
+    "anthem_info": "Настройка воспроизведения гимна.\nВыберите файл, день недели и время для автоматического воспроизведения.\nГимн будет звучать в указанное время в выбранный день недели.",
+    "anthem_file_not_selected": "Файл: не выбран",
+    "anthem_file_prefix": "Файл: {0}",
+    "anthem_btn_select_file": "📁 Выбрать файл",
+    "anthem_day_label": "День недели:",
+    "anthem_time_label": "Время:",
+    "anthem_volume_label": "Громкость гимна:",
+    "anthem_btn_clear": "❌ Очистить",
+    "anthem_select_file_title": "Выберите файл гимна",
+    "bell_dialog_title": "🔔 Настройки звонков",
+    "bell_info": "Выберите файлы для звонка на урок и звонка с урока.",
+    "bell_start_label": "На урок: {0}",
+    "bell_end_label": "С урока: {0}",
+    "bell_not_selected": "не выбрано",
+    "bell_start_title": "Звонок на урок",
+    "bell_end_title": "Звонок с урока",
+    "bell_btn_choose": "📁 Выбрать",
+    "bell_btn_clear": "❌ Очистить",
+    "ann_hours_label": "Часы:",
+    "ann_time_warning": "⚠️ Это время уже прошло",
+    "ann_status_not_today": "⏳ Ожидает (не сегодня)",
+    "ann_status_recurring": "🔄 Повтор",
+    "ann_status_date_passed": "⏳ Ожидает (дата прошла)",
+    "ann_tooltip_recurring": "Повторяется",
+    "ann_tooltip_one_time": "Одноразовое",
+    "ann_not_selected": "(не выбран)",
+    "ann_file_prefix": "Файл: {0}",
+    "ann_select_file_dialog_title": "Выберите файл объявления",
+    "select_announcement_title": "📢 Выберите объявление",
+    "select_announcement_info": "Выберите объявление для воспроизведения:",
+    "ann_unknown_type": "❓ Неизвестный тип",
+    "ann_one_time_date": "📅 Одноразовое ({0})",
+    "ann_recurring_days": "🔄 Повторяется: {0}",
+    "ann_time_suffix": "время: {0}",
+    "lesson_dialog_title": "Урок",
+    "lesson_num_label": "Номер урока:",
+    "lesson_start_label": "Время начала:",
+    "lesson_duration_label": "Длительность урока:",
+    "lesson_break_after_label": "Перемена после урока:",
+    "lesson_end_label": "Окончание урока:",
+    "lesson_min_suffix": " мин",
+    "lesson_break_item": "{0} мин",
+    "schedule_editor_title": "Редактор: {0} ({1})",
+    "variant_usual": "обычное",
+    "variant_short": "сокращённое",
+    "variant_none": "нет занятий",
+    "schedule_btn_add": "Добавить",
+    "schedule_btn_edit": "Изменить",
+    "schedule_btn_delete": "Удалить",
+    "schedule_btn_clear_day": "🗑️ Очистить день",
+    "schedule_btn_up": "⬆️ Вверх",
+    "schedule_btn_down": "⬇️ Вниз",
+    "schedule_btn_paste_from": "📋 Вставить из",
+    "schedule_menu_templates": "📚 Шаблоны",
+    "schedule_menu_usual": "Обычное расписание",
+    "schedule_menu_short": "Сокращённое расписание",
+    "schedule_menu_days": "📅 Дни недели",
+    "schedule_duplicate_title": "Номер уже существует",
+    "schedule_duplicate_text": "Урок №{0} уже задан.\nЗаменить существующий урок или вставить {1} него?",
+    "schedule_confirm_clear_day_title": "Подтверждение",
+    "schedule_confirm_clear_day_text": "Вы уверены, что хотите очистить расписание этого дня?",
+    "schedule_template_not_found": "Шаблон не найден",
+    "schedule_empty_day": "Расписание для {0} пустое",
+    "templates_dialog_title": "📚 Редактирование шаблонов расписания",
+    "templates_info": "Редактирование шаблонов расписания.\nИзменения применятся ко всем дням недели.",
+    "templates_tab_usual": "📅 Обычное",
+    "templates_tab_short": "⏱️ Сокращённое",
+    "templates_usual_title": "Обычное расписание",
+    "templates_short_title": "Сокращённое расписание",
+    "templates_btn_add": "➕ Добавить урок",
+    "templates_btn_edit": "✏️ Изменить",
+    "templates_btn_delete": "🗑️ Удалить",
+    "templates_btn_clear": "🧹 Очистить шаблон",
+    "templates_confirm_clear_title": "Подтверждение",
+    "templates_confirm_clear_text": "Вы уверены, что хотите очистить шаблон «{0}»?",
+    "log_today": "Сегодня",
+    "log_yesterday": "Вчера",
+    "load_schedule_title": "Загрузить расписание",
+    "save_schedule_title": "Сохранить расписание",
+    "templates_saved": "Шаблоны обновлены и сохранены",
+    "schedule_updated": "Расписание обновлено",
+    "select_day_warning": "Выберите день",
+    "import_invalid_format": "Некорректный формат файла настроек",
+}
+
+_EN_ADD = {
+    "action_help": "User Guide",
+    "help_title": "User Guide",
+    "help_html": _HELP_EN,
+    "btn_close": "Close",
+    "holidays_date_hint": "Click the date to open the calendar, or enter it manually: day, month number and year.",
+    "holidays_calendar_tooltip": "Click to choose a date in the calendar",
+    "holidays_day_tooltip": "Day",
+    "holidays_month_tooltip": "Month number",
+    "holidays_year_tooltip": "Year",
+    "music_dialog_title": "🎵 Break Music",
+    "music_info": "Select one or more folders with music for break playback.\nA random track will play after the configured delay following the break bell.\nYou can exclude tracks by clearing their checkboxes.",
+    "music_delay_label": "Music delay after the bell:",
+    "music_min_suffix": " min",
+    "music_folders_none": "Folders: none selected",
+    "music_folder_one": "Folder: {0}",
+    "music_folders_many": "Folders selected: {0}",
+    "music_no_files": "📭 No audio files in the selected folders",
+    "music_btn_select_folders": "📁 Select folders",
+    "music_btn_remove_folder": "🗑 Remove folder",
+    "music_btn_select_all": "✅ Select all",
+    "music_btn_unselect_all": "⬜ Unselect all",
+    "music_btn_clear": "❌ Clear",
+    "music_disabled_item": "✅ Music disabled",
+    "music_select_folder_title": "Select a music folder",
+    "music_select_next_folder_title": "Select another music folder (Cancel to finish)",
+    "anthem_dialog_title": "🎼 Anthem",
+    "anthem_info": "Anthem playback settings.\nChoose a file, weekday and time for automatic playback.\nThe anthem will play at the specified time on the selected weekday.",
+    "anthem_file_not_selected": "File: not selected",
+    "anthem_file_prefix": "File: {0}",
+    "anthem_btn_select_file": "📁 Select file",
+    "anthem_day_label": "Day of week:",
+    "anthem_time_label": "Time:",
+    "anthem_volume_label": "Anthem volume:",
+    "anthem_btn_clear": "❌ Clear",
+    "anthem_select_file_title": "Select anthem file",
+    "bell_dialog_title": "🔔 Bell settings",
+    "bell_info": "Choose files for start-lesson and end-lesson bells.",
+    "bell_start_label": "Start lesson: {0}",
+    "bell_end_label": "End lesson: {0}",
+    "bell_not_selected": "not selected",
+    "bell_start_title": "Start lesson bell",
+    "bell_end_title": "End lesson bell",
+    "bell_btn_choose": "📁 Choose",
+    "bell_btn_clear": "❌ Clear",
+    "ann_hours_label": "Hours:",
+    "ann_time_warning": "⚠️ This time has already passed",
+    "ann_status_not_today": "⏳ Pending (not today)",
+    "ann_status_recurring": "🔄 Recurring",
+    "ann_status_date_passed": "⏳ Pending (date passed)",
+    "ann_tooltip_recurring": "Recurring",
+    "ann_tooltip_one_time": "One-time",
+    "ann_not_selected": "(not selected)",
+    "ann_file_prefix": "File: {0}",
+    "ann_select_file_dialog_title": "Select announcement file",
+    "select_announcement_title": "📢 Select announcement",
+    "select_announcement_info": "Select an announcement to play:",
+    "ann_unknown_type": "❓ Unknown type",
+    "ann_one_time_date": "📅 One-time ({0})",
+    "ann_recurring_days": "🔄 Recurring: {0}",
+    "ann_time_suffix": "time: {0}",
+    "lesson_dialog_title": "Lesson",
+    "lesson_num_label": "Lesson number:",
+    "lesson_start_label": "Start time:",
+    "lesson_duration_label": "Lesson duration:",
+    "lesson_break_after_label": "Break after lesson:",
+    "lesson_end_label": "Lesson end:",
+    "lesson_min_suffix": " min",
+    "lesson_break_item": "{0} min",
+    "schedule_editor_title": "Editor: {0} ({1})",
+    "variant_usual": "usual",
+    "variant_short": "short",
+    "variant_none": "no lessons",
+    "schedule_btn_add": "Add",
+    "schedule_btn_edit": "Edit",
+    "schedule_btn_delete": "Delete",
+    "schedule_btn_clear_day": "🗑️ Clear day",
+    "schedule_btn_up": "⬆️ Up",
+    "schedule_btn_down": "⬇️ Down",
+    "schedule_btn_paste_from": "📋 Paste from",
+    "schedule_menu_templates": "📚 Templates",
+    "schedule_menu_usual": "Usual schedule",
+    "schedule_menu_short": "Short schedule",
+    "schedule_menu_days": "📅 Days of week",
+    "schedule_duplicate_title": "Lesson number already exists",
+    "schedule_duplicate_text": "Lesson #{0} already exists.\nReplace the existing lesson or insert it {1} it?",
+    "schedule_confirm_clear_day_title": "Confirmation",
+    "schedule_confirm_clear_day_text": "Are you sure you want to clear the schedule for this day?",
+    "schedule_template_not_found": "Template not found",
+    "schedule_empty_day": "The schedule for {0} is empty",
+    "templates_dialog_title": "📚 Schedule Templates Editor",
+    "templates_info": "Edit schedule templates.\nChanges apply to all weekdays.",
+    "templates_tab_usual": "📅 Usual",
+    "templates_tab_short": "⏱️ Short",
+    "templates_usual_title": "Usual schedule",
+    "templates_short_title": "Short schedule",
+    "templates_btn_add": "➕ Add lesson",
+    "templates_btn_edit": "✏️ Edit",
+    "templates_btn_delete": "🗑️ Delete",
+    "templates_btn_clear": "🧹 Clear template",
+    "templates_confirm_clear_title": "Confirmation",
+    "templates_confirm_clear_text": "Are you sure you want to clear the “{0}” template?",
+    "log_today": "Today",
+    "log_yesterday": "Yesterday",
+    "load_schedule_title": "Load schedule",
+    "save_schedule_title": "Save schedule",
+    "templates_saved": "Templates updated and saved",
+    "schedule_updated": "Schedule updated",
+    "select_day_warning": "Select a day",
+    "import_invalid_format": "Invalid settings file format",
+}
+
+LOCALIZATION["ru"].update(_RU_ADD)
+LOCALIZATION["en"].update(_EN_ADD)
+LOCALIZATION["ru"].update({
+    "about_text": "<h2>Школьные звонки</h2>"
+                  "<p>Автоматизация школьных звонков с гибким расписанием, музыкой на переменах, гимном и объявлениями.</p>"
+                  "<p><b>Версия:</b> {version}</p>"
+                  "<p><b>Репозиторий GitHub:</b> <a href='https://github.com/otetswoo/python_schoolbell'>github.com/otetswoo/python_schoolbell</a></p>"
+                  "<p><b>Лицензия:</b> MIT</p>",
+})
+LOCALIZATION["en"].update({
+    "about_text": "<h2>School Bell</h2>"
+                  "<p>School bell automation with a flexible schedule, break music, an anthem and announcements.</p>"
+                  "<p><b>Version:</b> {version}</p>"
+                  "<p><b>GitHub Repository:</b> <a href='https://github.com/otetswoo/python_schoolbell'>github.com/otetswoo/python_schoolbell</a></p>"
+                  "<p><b>License:</b> MIT</p>",
+})
+
+LOCALIZATION["en"]["schedule_duplicate_text"] = "Lesson #{0} already exists.\nReplace the existing lesson or insert {1} it?"
+
+
+LOCALIZATION["ru"].update({
+    "navigate_to_current_day": "Перейти к текущему дню",
+    "day_tooltip": "{day}\nЛКМ — выбрать день\nПКМ — переключить вариант расписания",
+})
+LOCALIZATION["en"].update({
+    "navigate_to_current_day": "Navigate to current day",
+    "day_tooltip": "{day}\nLeft click — select day\nRight click — switch schedule variant",
+})

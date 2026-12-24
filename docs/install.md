@@ -61,7 +61,7 @@ bash build_scripts/build_rpm.sh
 Install the resulting RPM with `apt-get`:
 
 ```sh
-sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.1.0_noarch.rpm)"
+sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.1.1_noarch.rpm)"
 ```
 
 `-y` answers yes to the apt prompt. `--` ends option parsing, so the path is treated as a package file, not an option. `$(realpath …)` gives the full path to the local file in `dist/`; the command installs that file from disk and downloads nothing. If apt refuses to install an older package over a newer one, first confirm that a downgrade is intended, then add `-o APT::Get::allow-downgrade=true` to the same command. Do not add this option by default.
@@ -99,8 +99,8 @@ Build it with PyInstaller and appimagetool:
 ```sh
 python3 -m pip install --user pyinstaller
 bash build_scripts/build_appimage.sh
-chmod +x dist/SchoolBell_1.1.0_x86_64.AppImage
-./dist/SchoolBell_1.1.0_x86_64.AppImage
+chmod +x dist/SchoolBell_1.1.1_x86_64.AppImage
+./dist/SchoolBell_1.1.1_x86_64.AppImage
 ```
 
 The AppImage bundles Python, PySide6, Qt plugins and application resources, but compatibility still depends on the glibc of the build environment. Build it in an environment with an older glibc if older distributions are needed. FUSE may be unavailable: use `APPIMAGE_EXTRACT_AND_RUN=1` or extract the image. Verify sound playback on the target system. See [docs/building.md](building.md#3-appimage) for details.

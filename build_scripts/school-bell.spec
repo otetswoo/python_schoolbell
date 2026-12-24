@@ -2,8 +2,16 @@
 # Primary target: ALT Linux. Fedora-compatible dependency names are selected
 # automatically by the conditional below.
 
-%{!?app_version:%global app_version 1.1.0}
+%{!?app_version:%global app_version 1.1.1}
 %global debug_package %{nil}
+
+%define is_altlinux 0
+%if 0%{?altlinux}
+%define is_altlinux 1
+%endif
+%if "%{?_vendor}" == "alt"
+%define is_altlinux 1
+%endif
 
 Name:           school-bell
 Version:        %{app_version}
@@ -17,7 +25,8 @@ Source0:        %{name}-%{version}.tar.gz
 BuildArch:      noarch
 
 Requires:       python3
-%if 0%{?altlinux}
+Provides:       python3(src.gui.localization)
+%if %{is_altlinux}
 Requires:       python3-module-pyside6
 Requires:       python3-module-yaml
 %else

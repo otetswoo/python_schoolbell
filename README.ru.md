@@ -27,27 +27,26 @@
 ## Скачать
 
 <p align="center">
-  <a href="https://github.com/otetswoo/python_schoolbell/releases/latest"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20%D0%B4%D0%BB%D1%8F%20Linux-ff9a3c?style=for-the-badge&logo=linux&logoColor=white" alt="Скачать для Linux"></a>
+  <a href="https://github.com/otetswoo/python_schoolbell/releases"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20%D0%B4%D0%BB%D1%8F%20Linux-ff9a3c?style=for-the-badge&logo=linux&logoColor=white" alt="Скачать для Linux"></a>
 </p>
 
-Последний релиз — **1.2.1** (тег `1.2.1`, опубликован 24.12.2026). В нём пакеты для Debian/Ubuntu и ALT Linux:
+Пакеты DEB и RPM для каждого релиза публикуются на вкладке [releases](https://github.com/otetswoo/python_schoolbell/releases).
 
-- [`SchoolBell_1.2.1_all.deb`](https://github.com/otetswoo/python_schoolbell/releases/download/1.2.1/SchoolBell_1.2.1_all.deb) — пакет DEB для Debian и Ubuntu.
-- [`SchoolBell_1.2.1_noarch.rpm`](https://github.com/otetswoo/python_schoolbell/releases/download/1.2.1/SchoolBell_1.2.1_noarch.rpm) — пакет RPM для ALT Linux.
-
-В Debian или Ubuntu скачайте пакет DEB и установите его одной строкой:
+Установка или обновление через `install.sh` — скрипт сам определит дистрибутив и менеджер пакетов, скачает подходящий пакет последнего релиза и обновит кеши иконок:
 
 ```sh
-sudo apt install ./SchoolBell_1.2.1_all.deb
+curl -fsSL https://raw.githubusercontent.com/otetswoo/python_schoolbell/main/install.sh -o /tmp/school-bell-install.sh
+bash /tmp/school-bell-install.sh
 ```
 
-В ALT Linux скачайте пакет RPM и установите его через `apt-get`:
+Запускайте скрипт обычным пользователем: права администратора запрашиваются только для установки пакета и системных команд. Ключ `--dry-run` покажет, какой пакет будет установлен, не изменяя систему; `--help` выводит справку.
 
-```sh
-sudo apt-get install -y -- "$(realpath SchoolBell_1.2.1_noarch.rpm)"
-```
+Для ручной установки скачайте нужный пакет со вкладки [releases](https://github.com/otetswoo/python_schoolbell/releases):
 
-`-y` отвечает «да» на запрос apt; `--` завершает разбор опций, чтобы путь считался файлом пакета, а не ключом; `$(realpath …)` даёт полный путь к скачанному файлу. Команда ставит файл с диска и ничего не скачивает. Установщика одной строкой `curl … | bash` нет: в репозитории отсутствует `install.sh`, и в релизе он не опубликован. Пакет RPM можно также собрать из исходников командой `bash build_scripts/build_rpm.sh`; AppImage в релиз не входит и собирается из исходников. Требования, удаление и подробности — в [docs/ru/install.md](docs/ru/install.md).
+- в Debian и Ubuntu (файл `SchoolBell_<версия>_all.deb`): `sudo apt install ./SchoolBell_<версия>_all.deb`;
+- в ALT Linux (файл `SchoolBell_<версия>_noarch.rpm`): `sudo apt-get install -y -- "$(realpath SchoolBell_<версия>_noarch.rpm)"`.
+
+Пакет RPM можно также собрать из исходников командой `bash build_scripts/build_rpm.sh`; AppImage в релиз не входит и собирается из исходников. Требования, удаление и подробности — в [docs/ru/install.md](docs/ru/install.md).
 
 > **AppImage не входит в релиз, его сборка в среде подготовки не выполнялась, и переносимость не гарантируется.** Он собирается через PyInstaller; совместимость зависит от glibc среды сборки, FUSE может быть недоступен, а воспроизведение звука нужно проверять на целевой системе. См. [docs/ru/install.md](docs/ru/install.md#appimage) и [docs/ru/building.md](docs/ru/building.md#3-appimage).
 

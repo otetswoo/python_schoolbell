@@ -20,24 +20,34 @@ School Bell supports Linux only. The current source version is **1.2.1** (`VERSI
 
 ## Released packages
 
-The latest release is **1.0.5** (tag `1.0.5`, published 2026-11-17). Its only asset is:
+DEB and RPM packages are published on the [releases](https://github.com/otetswoo/python_schoolbell/releases) page; the latest release is available at [releases/latest](https://github.com/otetswoo/python_schoolbell/releases/latest). Asset names follow these templates:
 
-- [`SchoolBell_1.0.5_all.deb`](https://github.com/otetswoo/python_schoolbell/releases/download/1.0.5/SchoolBell_1.0.5_all.deb) — DEB package (Debian, Ubuntu).
+- `SchoolBell_<version>_all.deb` — DEB package for Debian and Ubuntu;
+- `SchoolBell_<version>_noarch.rpm` — RPM package for ALT Linux and other RPM-based distributions.
 
-The previous release, 1.0.4 (2026-06-09), contains `school-bell_1.0.4_all.deb`. RPM and AppImage packages are not published in releases; build them from source with [docs/building.md](building.md). There is no `install.sh` in the repository or in the release, so there is no one-line `curl … | bash` installer.
+The recommended way to install or update is the `install.sh` script from the repository root. It detects the distribution and package manager, downloads the matching package from the latest release and installs it:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/otetswoo/python_schoolbell/main/install.sh -o /tmp/school-bell-install.sh
+bash /tmp/school-bell-install.sh
+```
+
+Run the script as a regular user: it requests `sudo` only for installing the package and for system commands. Options: `--help` shows usage, `--dry-run` downloads the package and shows what would be installed without changing the system. Temporary files are removed, and after installation the script refreshes the application icon caches.
+
+If you prefer to install a downloaded package manually, use the commands below. The AppImage is still not included in releases.
 
 ## Debian and Ubuntu (DEB)
 
-Download `SchoolBell_1.0.5_all.deb` and run:
+Download `SchoolBell_<version>_all.deb` from the [releases](https://github.com/otetswoo/python_schoolbell/releases) page and run:
 
 ```sh
-sudo apt install ./SchoolBell_1.0.5_all.deb
+sudo apt install ./SchoolBell_<version>_all.deb
 ```
 
 Alternative with `dpkg`:
 
 ```sh
-sudo dpkg -i SchoolBell_1.0.5_all.deb
+sudo dpkg -i SchoolBell_<version>_all.deb
 sudo apt-get install -f
 ```
 
@@ -51,20 +61,15 @@ sudo apt remove school-bell
 
 ## ALT Linux (RPM)
 
-Install the build tool and build the package from source:
+Download `SchoolBell_<version>_noarch.rpm` from the [releases](https://github.com/otetswoo/python_schoolbell/releases) page and install it with `apt-get`:
 
 ```sh
-sudo apt-get install -y rpm-build
-bash build_scripts/build_rpm.sh
+sudo apt-get install -y -- "$(realpath SchoolBell_<version>_noarch.rpm)"
 ```
 
-Install the resulting RPM with `apt-get`:
+`-y` answers yes to the apt prompt. `--` ends option parsing, so the path is treated as a package file, not an option. `$(realpath …)` gives the full path to the local file; the command installs that file from disk and downloads nothing. If apt refuses to install an older package over a newer one, first confirm that a downgrade is intended, then add `-o APT::Get::allow-downgrade=true` to the same command. Do not add this option by default.
 
-```sh
-sudo apt-get install -y -- "$(realpath dist/SchoolBell_1.2.1_noarch.rpm)"
-```
-
-`-y` answers yes to the apt prompt. `--` ends option parsing, so the path is treated as a package file, not an option. `$(realpath …)` gives the full path to the local file in `dist/`; the command installs that file from disk and downloads nothing. If apt refuses to install an older package over a newer one, first confirm that a downgrade is intended, then add `-o APT::Get::allow-downgrade=true` to the same command. Do not add this option by default.
+The package can also be built from source with `bash build_scripts/build_rpm.sh` (see [docs/building.md](building.md)). For RPM-based distributions with `dnf` or `zypper`, install the same package with the respective package manager.
 
 Remove the package with:
 
@@ -99,8 +104,8 @@ Build it with PyInstaller and appimagetool:
 ```sh
 python3 -m pip install --user pyinstaller
 bash build_scripts/build_appimage.sh
-chmod +x dist/SchoolBell_1.2.1_x86_64.AppImage
-./dist/SchoolBell_1.2.1_x86_64.AppImage
+chmod +x dist/SchoolBell_<version>_x86_64.AppImage
+./dist/SchoolBell_<version>_x86_64.AppImage
 ```
 
 The AppImage bundles Python, PySide6, Qt plugins and application resources, but compatibility still depends on the glibc of the build environment. Build it in an environment with an older glibc if older distributions are needed. FUSE may be unavailable: use `APPIMAGE_EXTRACT_AND_RUN=1` or extract the image. Verify sound playback on the target system. See [docs/building.md](building.md#3-appimage) for details.

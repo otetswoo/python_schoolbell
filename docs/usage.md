@@ -7,7 +7,7 @@
 The installed package is started from the application menu or with the `school-bell` command. Running from the source tree uses `python3 school_bell.py`. The application has no command-line flags.
 
 <p align="center">
-  <img src="images/preview.png" width="360" alt="School Bell main window: schedule table, weekday buttons, volume controls and playback buttons">
+  <img src="images/main-window.png" width="360" alt="School Bell main window: schedule table, weekday buttons, volume controls and playback buttons">
 </p>
 
 ## First launch

@@ -100,7 +100,7 @@ bash /tmp/school-bell-install.sh
 ## Скриншоты
 
 <p align="center">
-  <img src="docs/images/preview.png" width="360" alt="Главное окно School Bell: таблица расписания, кнопки дней недели, регуляторы громкости и кнопки воспроизведения">
+  <img src="docs/images/main-window.png" width="360" alt="Главное окно School Bell: таблица расписания, кнопки дней недели, регуляторы громкости и кнопки воспроизведения">
 </p>
 
 ## Документация

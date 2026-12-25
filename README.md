@@ -100,7 +100,7 @@ The RPM package can also be built from source with `bash build_scripts/build_rpm
 ## Screenshots
 
 <p align="center">
-  <img src="docs/images/preview.png" width="360" alt="School Bell main window: schedule table, weekday buttons, volume controls and playback buttons">
+  <img src="docs/images/main-window.png" width="360" alt="School Bell main window: schedule table, weekday buttons, volume controls and playback buttons">
 </p>
 
 ## Documentation

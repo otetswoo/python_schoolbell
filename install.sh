@@ -10,6 +10,7 @@ REPO="otetswoo/python_schoolbell"
 RELEASES_URL="https://github.com/${REPO}/releases"
 API_URL="https://api.github.com/repos/${REPO}/releases/latest"
 APP_NAME="School Bell"
+PACKAGE_NAME="school-bell"
 
 DRY_RUN=0
 TMP_DIR=""
@@ -73,6 +74,8 @@ fi
 
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/school-bell-install.XXXXXX")" \
     || die "Не удалось создать временный каталог."
+# apt в Debian/Ubuntu может читать локальный пакет от пользователя _apt.
+chmod 755 "$TMP_DIR" 2>/dev/null || true
 
 if command -v curl >/dev/null 2>&1; then
     HAVE_CURL=1
@@ -281,8 +284,74 @@ if ! http_get "$ASSET_URL" "$ASSET_PATH"; then
 fi
 [ -s "$ASSET_PATH" ] || die "Скачанный файл пуст: ${ASSET_NAME}"
 
+get_installed_version() {
+    case "$OS_FAMILY" in
+        deb)
+            local status
+            status="$(dpkg-query -W -f='${Status}\n' "$PACKAGE_NAME" 2>/dev/null || true)"
+            [ "$status" = "install ok installed" ] || return 0
+            dpkg-query -W -f='${Version}\n' "$PACKAGE_NAME" 2>/dev/null | head -n 1 || true
+            ;;
+        rpm)
+            if rpm -q "$PACKAGE_NAME" >/dev/null 2>&1; then
+                rpm -q --qf '%{VERSION}-%{RELEASE}\n' "$PACKAGE_NAME" 2>/dev/null | head -n 1 || true
+            fi
+            ;;
+    esac
+}
+
+get_package_file_version() {
+    case "$OS_FAMILY" in
+        deb)
+            dpkg-deb -f "$1" Version 2>/dev/null || true
+            ;;
+        rpm)
+            rpm -qp --qf '%{VERSION}-%{RELEASE}\n' "$1" 2>/dev/null || true
+            ;;
+    esac
+}
+
+is_installed_current() {
+    [ -n "$1" ] || return 1
+    case "$OS_FAMILY" in
+        deb)
+            dpkg --compare-versions "$1" ge "$PACKAGE_VERSION" 2>/dev/null
+            ;;
+        rpm)
+            [ "$1" = "$PACKAGE_VERSION" ]
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+PACKAGE_VERSION="$(get_package_file_version "$ASSET_PATH")"
+[ -n "$PACKAGE_VERSION" ] \
+    || die "Не удалось определить версию пакета ${ASSET_NAME}. Файл повреждён или имеет неожиданный формат."
+INSTALLED_VERSION="$(get_installed_version)"
+
+say "Версия в пакете: ${PACKAGE_VERSION}"
+if [ -n "$INSTALLED_VERSION" ]; then
+    say "Установленная версия: ${INSTALLED_VERSION}"
+else
+    say "Установленная версия: не найдена"
+fi
+
+NEED_INSTALL=1
+if is_installed_current "$INSTALLED_VERSION"; then
+    NEED_INSTALL=0
+    say "Версия ${INSTALLED_VERSION} уже установлена."
+fi
+
 if [ "$DRY_RUN" -eq 1 ]; then
-    say "Режим --dry-run: пакет ${ASSET_NAME} скачан, установка не выполнялась."
+    if [ "$NEED_INSTALL" -eq 0 ]; then
+        say "Режим --dry-run: обновление не требуется, установка не выполнялась."
+    elif [ -n "$INSTALLED_VERSION" ]; then
+        say "Режим --dry-run: пакет ${ASSET_NAME} скачан; будет обновление ${INSTALLED_VERSION} → ${PACKAGE_VERSION}, установка не выполнялась."
+    else
+        say "Режим --dry-run: пакет ${ASSET_NAME} скачан; будет установлена версия ${PACKAGE_VERSION}, установка не выполнялась."
+    fi
     exit 0
 fi
 
@@ -301,10 +370,18 @@ install_package() {
             run_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -- "$file"
             ;;
         rpm:dnf)
-            run_root dnf install -y "$file"
+            if [ -n "$INSTALLED_VERSION" ]; then
+                run_root dnf upgrade -y "$file"
+            else
+                run_root dnf install -y "$file"
+            fi
             ;;
         rpm:yum)
-            run_root yum install -y "$file"
+            if [ -n "$INSTALLED_VERSION" ]; then
+                run_root yum update -y "$file"
+            else
+                run_root yum install -y "$file"
+            fi
             ;;
         rpm:zypper)
             run_root zypper --non-interactive install "$file"
@@ -315,11 +392,56 @@ install_package() {
     esac
 }
 
-say "Установка пакета (может потребоваться пароль администратора)..."
-if ! install_package "$ASSET_PATH"; then
-    die "Установка не завершена. Проверьте сообщение менеджера пакетов выше."
+install_package_forced() {
+    local file="$1"
+    say "Повторная установка пакета напрямую..."
+    case "${OS_FAMILY}:${PKG_MANAGER}" in
+        deb:apt-get)
+            run_root dpkg -i "$file" || true
+            run_root env DEBIAN_FRONTEND=noninteractive apt-get -f install -y
+            ;;
+        rpm:apt-get|rpm:dnf|rpm:yum)
+            run_root rpm -Uvh --replacepkgs "$file"
+            ;;
+        rpm:zypper)
+            run_root zypper --non-interactive install --force-resolution "$file"
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+if [ "$NEED_INSTALL" -eq 1 ]; then
+    say "Установка пакета (может потребоваться пароль администратора)..."
+    INSTALL_OK=0
+    if install_package "$ASSET_PATH"; then
+        INSTALL_OK=1
+    else
+        warn "Менеджер пакетов завершился с ошибкой."
+    fi
+
+    INSTALLED_AFTER="$(get_installed_version)"
+    if [ "$INSTALLED_AFTER" != "$PACKAGE_VERSION" ]; then
+        warn "Ожидалась версия ${PACKAGE_VERSION}, но установлена ${INSTALLED_AFTER:-не найдена}."
+        if install_package_forced "$ASSET_PATH"; then
+            INSTALL_OK=1
+        else
+            warn "Прямая установка пакета также завершилась с ошибкой."
+        fi
+        INSTALLED_AFTER="$(get_installed_version)"
+    fi
+
+    if [ "$INSTALLED_AFTER" != "$PACKAGE_VERSION" ]; then
+        die "Обновление не выполнено: установлена версия ${INSTALLED_AFTER:-не найдена}, ожидалась ${PACKAGE_VERSION}. Проверьте сообщения менеджера пакетов выше или установите пакет вручную: ${RELEASES_URL}"
+    fi
+    if [ "$INSTALL_OK" -eq 0 ]; then
+        warn "Менеджер пакетов завершился с ошибкой, но версия ${INSTALLED_AFTER} установлена."
+    fi
+    say "Пакет установлен или обновлён: ${INSTALLED_VERSION:-не было} → ${INSTALLED_AFTER}."
+else
+    say "Обновление пакета не требуется."
 fi
-say "Пакет установлен или обновлён."
 
 # Пользователь, для которого нужно обновить пользовательские кеши. Если скрипт
 # запущен через sudo или su, берём исходного пользователя, а не root.

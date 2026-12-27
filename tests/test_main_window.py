@@ -155,6 +155,8 @@ class MainWindowRedesignTests(unittest.TestCase):
         self.assertTrue(win.today_btn.isVisible())
         self.assertTrue(win.holidayIndicator.isVisible())
 
+        # Выбираем день с обычным расписанием, чтобы проверка не зависела от дня недели.
+        win.select_day("Понедельник")
         self.assertEqual(win.scheduleTable.columnCount(), 3)
         self.assertEqual(win.scheduleTable.rowCount(), 10)
         self.assertEqual(
@@ -232,6 +234,10 @@ class MainWindowRedesignTests(unittest.TestCase):
         self.assertTrue(win.menuTheme.actions())
         self.assertIn(win.menuTheme.menuAction(), win.menuSettings.actions())
 
+        # В выходные таблица пуста; выбираем учебный день для проверки цветов строк.
+        win.select_day("Понедельник")
+        win.update_ui()
+        self.app.processEvents()
         light_bg = win.scheduleTable.item(0, 0).background().color().name()
         light_fg = win.scheduleTable.item(0, 0).foreground().color().name()
 
@@ -496,7 +502,12 @@ class MainWindowRedesignTests(unittest.TestCase):
             def now(cls, tz=None):
                 return cls(2026, 12, 24, 16, 45, 0)
 
+            @classmethod
+            def today(cls):
+                return cls(2026, 12, 24, 16, 45, 0)
+
         with mock.patch.object(school_bell.datetime, "datetime", FakeDateTime):
+            win._last_date = datetime.date(2026, 12, 24)
             win.update_ui()
         self.assertIn("Урок 10", win.statusLabel.text())
         self.assertNotIn("Урок None", win.statusLabel.text())

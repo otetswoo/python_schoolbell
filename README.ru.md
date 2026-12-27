@@ -15,7 +15,7 @@
   <a href="https://github.com/otetswoo/python_schoolbell/releases/latest"><img src="https://img.shields.io/github/v/release/otetswoo/python_schoolbell?style=flat-square&label=release" alt="Последний релиз"></a>
   <a href="https://github.com/otetswoo/python_schoolbell/releases"><img src="https://img.shields.io/github/downloads/otetswoo/python_schoolbell/total?style=flat-square&label=downloads" alt="Скачивания"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="Лицензия: MIT"></a>
-  <a href="https://github.com/otetswoo/python_schoolbell/actions"><img src="https://img.shields.io/badge/CI-not%20configured-555?style=flat-square" alt="CI: не настроен"></a>
+  <a href="https://github.com/otetswoo/python_schoolbell/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/otetswoo/python_schoolbell/tests.yml?branch=main&style=flat-square&label=CI" alt="Статус CI"></a>
 </p>
 
 <p align="center">
